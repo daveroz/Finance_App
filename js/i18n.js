@@ -1,0 +1,302 @@
+/*
+ * The planner's words in English and Spanish. The language follows the phone: the Android app passes on the app's
+ * own language (which can be set apart from the phone's on Android 13 and later), and the browser its first
+ * language. Spanish of any region gets Spanish; everything else gets English.
+ *
+ *   T('Trip total')                          the phrase in the current language (English is the key)
+ *   T('Paid in {cur}, no fees', { cur })     with its blanks filled in
+ *   n(3, 'night')                            a count and its noun: "3 nights", "3 noches"
+ *   currencyName('COP', 'Colombian Peso')    the currency's name in the current language, where the system knows it
+ *
+ * Amounts keep Nova's digits (1,250,000.5) in both languages. Names you type (trips, costs) stay as typed.
+ * Loaded by the page and by Node's tests (tests/i18n.test.js checks every phrase has its Spanish).
+ */
+(function (root) {
+  const ES = {
+    // pages and the tab bar
+    'Trip planner': 'Planeador de viajes',
+    'Plan': 'Plan', 'Summary': 'Resumen', 'Trips': 'Viajes', 'Rates': 'Tasas', 'Pages': 'Páginas',
+
+    // categories (js/data.js)
+    'Flights': 'Vuelos', 'Stays': 'Alojamiento', 'Food & drink': 'Comida y bebida', 'Getting around': 'Transporte',
+    'Experiences': 'Experiencias', 'Travel insurance': 'Seguro de viaje',
+
+    // the rows the calculation adds (js/model.js)
+    'Seats': 'Asientos', 'Checked bags': 'Maletas de bodega', 'Cabin bag': 'Equipaje de mano', 'Nights': 'Noches',
+    'Cleaning': 'Limpieza', 'Service fee': 'Tarifa de servicio', 'Taxes': 'Impuestos', 'Service and tips': 'Servicio y propinas',
+
+    // stay platforms (js/data.js)
+    'Airbnb': 'Airbnb', 'Booking.com': 'Booking.com', 'Hotel': 'Hotel',
+    'Once per stay, about 40% of a night': 'Una vez por estadía, cerca del 40% de una noche',
+    "Airbnb's guest fee": 'Tarifa de huésped de Airbnb',
+    'Occupancy taxes Airbnb collects': 'Impuestos de ocupación que cobra Airbnb',
+    'Some apartments charge it once, about 15% of a night': 'Algunos apartamentos la cobran una vez, cerca del 15% de una noche',
+    'No guest fee': 'Sin tarifa de huésped',
+    'VAT and city tax not in the shown price': 'IVA e impuesto municipal que no están en el precio mostrado',
+    'Housekeeping is included': 'La limpieza está incluida',
+    'No service fee': 'Sin tarifa de servicio',
+    'VAT, sales and city taxes at the desk': 'IVA, impuestos de venta y municipales en la recepción',
+
+    // airlines' home countries (js/data.js)
+    'Canada': 'Canadá', 'Chile': 'Chile', 'Brazil': 'Brasil', 'Peru': 'Perú', 'Colombia': 'Colombia',
+    'Dominican Republic': 'República Dominicana', 'France': 'Francia', 'Germany': 'Alemania', 'Hungary': 'Hungría',
+    'Ireland': 'Irlanda', 'Mexico': 'México', 'Netherlands': 'Países Bajos', 'Panama': 'Panamá', 'Portugal': 'Portugal',
+    'Qatar': 'Catar', 'Spain': 'España', 'Türkiye': 'Turquía', 'United Arab Emirates': 'Emiratos Árabes Unidos',
+    'United Kingdom': 'Reino Unido', 'United States': 'Estados Unidos', 'Another airline': 'Otra aerolínea',
+
+    // the sample trip and a new trip's first costs (js/data.js)
+    'Europe': 'Europa', 'New trip': 'Viaje nuevo', 'Tickets': 'Tiquetes', 'Breakfast': 'Desayuno', 'Lunch': 'Almuerzo',
+    'Coffee and snacks': 'Café y snacks', 'Dinner': 'Cena', 'Airport to the stay': 'Del aeropuerto al alojamiento',
+    'Out and back each day': 'Ida y vuelta cada día', 'Stay to the airport': 'Del alojamiento al aeropuerto',
+    'Day trip by train': 'Paseo de un día en tren', 'Second day trip': 'Segundo paseo de un día',
+    'Short train ride': 'Trayecto corto en tren', 'Airport transfers': 'Traslados al aeropuerto', ' (copy)': ' (copia)',
+
+    // times
+    'never': 'nunca', 'just now': 'justo ahora', '{n} min ago': 'hace {n} min', '{n} h ago': 'hace {n} h',
+
+    // the plan
+    'Your trips': 'Tus viajes', 'Rename or manage this trip': 'Renombrar o administrar este viaje', 'saved': 'guardado',
+    'Trip total': 'Total del viaje', '{a} a person · {b} a day': '{a} por persona · {b} por día',
+    'People': 'Personas', 'Days': 'Días', 'Currency': 'Moneda',
+    'One person fewer': 'Una persona menos', 'One more person': 'Una persona más',
+    'One day fewer': 'Un día menos', 'One more day': 'Un día más',
+    'Trip currency: {cur}. Change': 'Moneda del viaje: {cur}. Cambiar', 'Home currency': 'Moneda local', ' · yours': ' · la tuya',
+    'Change': 'Cambiar',
+    '~ marks an estimate from typical airline and platform fees: tap it to put in the real price. Switching a section between {home} and {trip} converts its prices at the market rate, so only the fee changes.':
+      '~ marca un estimado con tarifas típicas de aerolíneas y plataformas: tócalo para poner el precio real. Al cambiar una sección entre {home} y {trip}, sus precios se convierten a la tasa del mercado, así que solo cambia la comisión.',
+    'Paid in {cur}': 'Pagado en {cur}', 'Card': 'Tarjeta', 'Cash': 'Efectivo', 'Add a cost': 'Agregar un gasto',
+    'No rate for {cur} yet': 'Aún no hay tasa para {cur}',
+    '{amount} in cash at {rate}': '{amount} en efectivo a {rate}',
+    '{amount} in cash at {rate}, via dollars': '{amount} en efectivo a {rate}, con dólares',
+    '{amount} in cash at the market rate': '{amount} en efectivo a la tasa del mercado',
+    '{amount} in cash at the market rate, via dollars': '{amount} en efectivo a la tasa del mercado, con dólares',
+    '{amount} + {pct}% card fee': '{amount} + {pct}% de comisión de tarjeta',
+    '{amount}, no fees': '{amount}, sin comisiones', 'Paid in {cur}, no fees': 'Pagado en {cur}, sin comisiones',
+    'Share of the trip': 'Parte del viaje', 'Subtotal': 'Subtotal',
+    'Set the cash rate': 'Poner la tasa del efectivo', 'What is the card fee?': '¿Qué es la comisión de tarjeta?',
+    'Your own fees': 'Tus propias tarifas', 'Low cost': 'Bajo costo', 'Full service': 'Servicio completo',
+    'long-haul': 'largo recorrido', 'short-haul': 'corto recorrido', 'round trip': 'ida y vuelta', 'one way': 'solo ida',
+    ', {stops} each way': ', {stops} por trayecto', ', direct': ', directo',
+    '{kind} · {route} {shape}{stops}': '{kind} · {shape} de {route}{stops}',
+    'Untitled cost': 'Gasto sin nombre', ', once': ', una vez', 'Tap to set a price': 'Toca para poner un precio',
+    'None chosen: assigned free at check-in': 'Ninguno elegido: se asigna gratis en el check-in',
+    'Extra legroom': 'Más espacio para las piernas', 'Standard': 'Estándar',
+    '{seat}, {price} a flight · {flights} × {people}': '{seat}, {price} por vuelo · {flights} × {people}',
+    'None checked': 'Ninguna en bodega', 'both ways': 'ida y vuelta',
+    '{bags} each, {price} a way · {legs} × {people}': '{bags} cada uno, {price} por trayecto · {legs} × {people}',
+    '{price} a way · {legs} × {people}': '{price} por trayecto · {legs} × {people}',
+    'Personal item only (a cabin bag is ~{price} a way)': 'Solo artículo personal (el equipaje de mano cuesta ~{price} por trayecto)',
+    '{price} a night × {nights}': '{price} por noche × {nights}', 'Tap to set the price a night': 'Toca para poner el precio por noche',
+    'Your price, once per stay': 'Tu precio, una vez por estadía',
+    '{pct}% of nights and cleaning · {note}': '{pct}% de noches y limpieza · {note}',
+    ' + city tax {price} a person a night': ' + impuesto municipal de {price} por persona por noche',
+    '{pct}% on food and drink': '{pct}% sobre comida y bebida',
+
+    // the summary
+    'Add a price and the ring fills in': 'Agrega un precio y el anillo se llena',
+    '{pct} · {amount} a person': '{pct} · {amount} por persona', 'No fees': 'Sin comisiones', ' (market)': ' (mercado)',
+    'Via dollars, 1 {cur} = {rate}, {home} at home': 'Con dólares, 1 {cur} = {rate}, {home} en casa',
+    'At {rate}, {home} at home': 'A {rate}, {home} en casa',
+    '{pct}% card fee, {home} at home': '{pct}% de comisión de tarjeta, {home} en casa',
+    'Cash in {cur}': 'Efectivo en {cur}', 'Card in {cur}': 'Tarjeta en {cur}',
+    'Where the money goes on {name}': 'A dónde va la plata en {name}',
+    "Donut chart of the trip's costs: {list}": 'Gráfico de dona con los gastos del viaje: {list}',
+    'Tap a slice, or a category, to see just that part; tap it again for the whole trip. The ring runs clockwise from the top, flights first.':
+      'Toca una porción, o una categoría, para ver solo esa parte; tócala de nuevo para ver todo el viaje. El anillo va en el sentido del reloj desde arriba, primero los vuelos.',
+    'Each category gets its own colour on the ring.': 'Cada categoría tiene su propio color en el anillo.',
+    'By category': 'Por categoría', 'Per traveller': 'Por viajero', 'A person': 'Por persona', 'A day': 'Por día',
+    'for {days}': 'por {days}', 'for {people}': 'para {people}', "How you'll pay": 'Cómo vas a pagar',
+    'Nothing priced yet': 'Aún no hay precios',
+    "Card amounts in another currency include your bank's fee once they reach home.":
+      'Los montos con tarjeta en otra moneda incluyen la comisión de tu banco cuando llegan a casa.',
+    'Buy about {amount} in cash before you go, or take it out there.': 'Compra unos {amount} en efectivo antes de irte, o sácalos allá.',
+    "Take about {usd} in cash and change it there for the {amount} you'll spend.":
+      'Lleva unos {usd} en efectivo y cámbialos allá por los {amount} que vas a gastar.',
+    "Take dollars in cash and change them there for the {amount} you'll spend.":
+      'Lleva dólares en efectivo y cámbialos allá por los {amount} que vas a gastar.',
+
+    // trips
+    'Open {name}': 'Abrir {name}', 'saved {when}': 'guardado {when}', 'Duplicate {name}': 'Duplicar {name}',
+    'Delete {name}': 'Eliminar {name}', '{trips} saved on this device': '{trips} guardados en este dispositivo',
+    'Tap a trip to plan it. Each one keeps its own people, days, currency and costs; totals here are in {home}.':
+      'Toca un viaje para planearlo. Cada uno guarda sus propias personas, días, moneda y gastos; aquí los totales están en {home}.',
+    'Backup': 'Copia de seguridad', 'Export trips': 'Exportar viajes',
+    'A file with every trip, to keep or open on another device': 'Un archivo con todos los viajes, para guardarlo o abrirlo en otro dispositivo',
+    'Import trips': 'Importar viajes', 'Adds the trips in a backup file to these': 'Agrega a estos los viajes de una copia de seguridad',
+    "Trips live in this browser and are saved as you plan. Clearing the browser's data clears them too, so export now and then.":
+      'Los viajes viven en este navegador y se guardan mientras planeas. Si borras los datos del navegador también se borran, así que exporta de vez en cuando.',
+
+    // rates
+    'Exchange rates': 'Tasas de cambio',
+    "Worldly's own rates from 2 Dec, until the first live answer": 'Las tasas propias de Worldly del 2 de dic., hasta la primera respuesta en vivo',
+    'Daily rates from {source}{date} · checked {when}': 'Tasas diarias de {source}{date} · revisadas {when}',
+    "From the same sources as Worldly's converter": 'De las mismas fuentes que el conversor de Worldly',
+    'Totals add up in it, and what you pay in it carries no fee.': 'Los totales se suman en ella, y lo que pagas en ella no tiene comisión.',
+    'This trip': 'Este viaje', 'Rate used': 'Tasa usada', 'Market': 'Mercado', 'Your own': 'La tuya',
+    '1 {cur} in {home}': '1 {cur} en {home}', 'As your bank quotes it (market {rate})': 'Como te la da tu banco (mercado {rate})',
+    'Your rate': 'Tu tasa',
+    "Your rate is used for card payments, with the card fee on top. Cash uses the exchange house's rate below.":
+      'Tu tasa se usa para los pagos con tarjeta, más la comisión de tarjeta. El efectivo usa la tasa de la casa de cambio, abajo.',
+    "Market: the mid-market rate, as Worldly shows it. Card payments add your bank's fee; cash uses the exchange house's rate below.":
+      'Mercado: la tasa media del mercado, como la muestra Worldly. Los pagos con tarjeta suman la comisión de tu banco; el efectivo usa la tasa de la casa de cambio, abajo.',
+    'Card fee': 'Comisión de tarjeta', "Your bank's fee": 'La comisión de tu banco',
+    'Added to card purchases in another currency': 'Se suma a las compras con tarjeta en otra moneda',
+    'Card fee, percent': 'Comisión de tarjeta, en porcentaje', 'Live data': 'Datos en vivo', 'Wise live rate': 'Tasa en vivo de Wise',
+    'Mid-market {cur} right now · {when}': '{cur} a tasa media ahora mismo · {when}',
+    "Wise didn't answer this page, so the daily rate is used": 'Wise no le respondió a esta página, así que se usa la tasa diaria',
+    'Last refresh': 'Última actualización', '{error}. The last rates stay in use.': '{error}. Se siguen usando las últimas tasas.',
+    'Daily rates': 'Tasas diarias', 'no answer': 'sin respuesta',
+    "Rates are free and need no account: Wise's live feed, then fawazahmed0's currency-api, then open.er-api.com. They're checked at most once an hour; Refresh asks now.":
+      'Las tasas son gratis y no necesitan cuenta: la de Wise en vivo, luego currency-api de fawazahmed0 y luego open.er-api.com. Se revisan como mucho una vez por hora; Actualizar las pide ya.',
+    'the same as the market': 'igual que el mercado', '+{pct} over the market': '+{pct} sobre el mercado',
+    '−{pct} under the market': '−{pct} bajo el mercado',
+    '{cur} at home': '{cur} en casa', 'Buy {cur} at home': 'Comprar {cur} en casa', 'Change there': 'Cambiar allá',
+    'Dollars': 'Dólares', 'Change dollars into {cur} there': 'Cambiar dólares a {cur} allá',
+    'Take dollars and change them into {cur} there': 'Llevar dólares y cambiarlos a {cur} allá',
+    '{name}, in {unit}': '{name}, en {unit}', '1 {cur} costs': '1 {cur} cuesta',
+    'What the exchange house sells it for · {over} ({market})': 'Lo que cobra la casa de cambio · {over} ({market})',
+    'What the exchange house sells it for (its "sell" rate) · market {market}': 'Lo que cobra la casa de cambio (su tasa de "venta") · mercado {market}',
+    '1 USD at home costs': '1 USD en casa cuesta',
+    'What an exchange house at home sells a dollar for · market {rate}': 'Lo que cobra una casa de cambio en casa por un dólar · mercado {rate}',
+    '1 USD there gives': '1 USD allá da',
+    'The {cur} an exchange house there gives for a dollar (its "buy" rate) · market {rate}':
+      'Los {cur} que da una casa de cambio allá por un dólar (su tasa de "compra") · mercado {rate}',
+    'So 1 {cur} costs you': 'Entonces 1 {cur} te cuesta',
+    'At the market rate, until you type the rates above': 'A la tasa del mercado, hasta que escribas las tasas de arriba',
+    'This trip is in {home}, so its cash needs no exchange.': 'Este viaje es en {home}, así que su efectivo no necesita cambio.',
+    ' Until you do, the market rate is used, and real cash usually costs a little more.':
+      ' Mientras tanto se usa la tasa del mercado, y el efectivo real suele costar un poco más.',
+    'Type what a dollar costs at home and how many {cur} it gets there; the planner works out what each {cur} costs you.':
+      'Escribe cuánto cuesta un dólar en casa y cuántos {cur} da allá; el planeador calcula cuánto te cuesta cada {cur}.',
+    "Type the rate on the exchange house's board for {cur}. Every section paid in cash uses it.":
+      'Escribe la tasa del tablero de la casa de cambio para {cur}. Todas las secciones pagadas en efectivo la usan.',
+    'How cash and card compare': 'Cómo se comparan efectivo y tarjeta', "Today's rate for 1 {cur} each way": 'La tasa de hoy para 1 {cur} de cada forma',
+    'How you get cash for {name}. ': 'Cómo consigues efectivo para {name}. ',
+
+    // dialogs
+    'Done': 'Listo', 'OK': 'OK', 'New cost': 'Gasto nuevo', 'What it is': 'Qué es',
+    'Lunch, museum pass, ferry…': 'Almuerzo, entrada al museo, ferry…', 'Price': 'Precio', "Who it's for": 'Para quién es',
+    'The group': 'El grupo', 'Each person': 'Cada persona', 'How often': 'Cada cuánto', 'Once': 'Una vez',
+    'Every day': 'Cada día', 'Every night': 'Cada noche', 'Times': 'Veces', 'How many of it': 'Cuántos',
+    'How many each day': 'Cuántos cada día', 'How many each night': 'Cuántos cada noche', 'Fewer': 'Menos', 'More': 'Más',
+    'Delete this cost': 'Eliminar este gasto', ' · short-haul only': ' · solo corto recorrido', 'Airline': 'Aerolínea',
+    'Seat and bag fees follow it': 'Las tarifas de asientos y maletas dependen de ella', 'Search': 'Buscar',
+    'Search airlines': 'Buscar aerolíneas',
+    'No airline by that name. Choose "Another airline" and type its fees.': 'No hay una aerolínea con ese nombre. Elige "Otra aerolínea" y escribe sus tarifas.',
+    'Type its seat and bag prices yourself': 'Escribe tú los precios de asientos y maletas', 'Change airline': 'Cambiar aerolínea',
+    'Your own seat and bag prices': 'Tus propios precios de asientos y maletas', 'tap to change': 'toca para cambiar',
+    'Route': 'Ruta', 'Short-haul': 'Corto recorrido', 'Long-haul': 'Largo recorrido', 'Journey': 'Viaje',
+    'One way': 'Solo ida', 'Round trip': 'Ida y vuelta', 'Stops each way': 'Escalas por trayecto', 'Direct': 'Directo',
+    '1 stop': '1 escala', '2 stops': '2 escalas',
+    'Seats are paid on every flight, bags once each way. Long-haul: across an ocean, roughly six hours or more.':
+      'Los asientos se pagan en cada vuelo; las maletas, una vez por trayecto. Largo recorrido: cruzando un océano, unas seis horas o más.',
+    '{airline} flies short-haul only, so its short-haul fees apply.': '{airline} solo vuela corto recorrido, así que aplican sus tarifas de corto recorrido.',
+    'Fees are typical for the cheapest economy fare and vary by route and date.':
+      'Las tarifas son las típicas de la tarifa económica más barata y cambian según la ruta y la fecha.',
+    'Seat': 'Asiento', 'None': 'Ninguno',
+    'The airline assigns a seat free at check-in. Families may not sit together.':
+      'La aerolínea asigna un asiento gratis en el check-in. Puede que las familias no queden juntas.',
+    'Your price a seat, per flight': 'Tu precio por asiento, por vuelo',
+    "Leave it empty to use {airline}'s typical extra legroom seat, ~{price}.": 'Déjalo vacío para usar el asiento típico con más espacio de {airline}, ~{price}.',
+    "Leave it empty to use {airline}'s typical standard seat, ~{price}.": 'Déjalo vacío para usar el asiento estándar típico de {airline}, ~{price}.',
+    'No seat fees': 'Sin costos de asiento', 'Bags': 'Maletas', '{airline} · each person': '{airline} · cada persona',
+    '1 bag': '1 maleta', '2 bags': '2 maletas', 'Your price for both bags, each way': 'Tu precio por las dos maletas, por trayecto',
+    'Your price for the bag, each way': 'Tu precio por la maleta, por trayecto', 'On board': 'A bordo',
+    'Personal item': 'Artículo personal', 'Your price for the cabin bag, each way': 'Tu precio por el equipaje de mano, por trayecto',
+    "A cabin bag is included with {airline}'s cheapest fare.": 'El equipaje de mano está incluido en la tarifa más barata de {airline}.',
+    'Each way × {legs} × {people}': 'Por trayecto × {legs} × {people}', 'No bag fees': 'Sin costos de maletas',
+    'Price a night, for everyone': 'Precio por noche, para todos', "The trip's {nights}": 'Las {nights} del viaje',
+    'Yours · the trip has {nights}': 'Las tuyas · el viaje tiene {nights}', 'One night fewer': 'Una noche menos',
+    'One more night': 'Una noche más', "Follow the trip's nights": 'Seguir las noches del viaje',
+    'Cleaning fee, once per stay': 'Tarifa de limpieza, una vez por estadía', ': ~{price} here': ': ~{price} aquí',
+    "Leave it empty to use the estimate, or type the listing's fee.": 'Déjalo vacío para usar el estimado, o escribe la tarifa del anuncio.',
+    'Your price': 'Tu precio', 'Estimate': 'Estimado', 'Of nights and cleaning': 'De noches y limpieza',
+    "up to {pct}% where it's charged. Some listings already include it in the price; type 0 for those.":
+      'hasta {pct}% donde se cobra. Algunos anuncios ya la incluyen en el precio; para esos escribe 0.',
+    '{pct}% of {amount}': '{pct}% de {amount}', 'Tax rate, on nights and cleaning': 'Tasa de impuestos, sobre noches y limpieza',
+    'City tax, a person a night': 'Impuesto municipal, por persona por noche',
+    'about {pct}% on average. Many European cities add a city tax of 1 to 10 euros a person a night; type it if you know it.':
+      'cerca de {pct}% en promedio. Muchas ciudades europeas suman un impuesto municipal de 1 a 10 euros por persona por noche; escríbelo si lo sabes.',
+    ' + city tax': ' + impuesto municipal', 'On top of food and drink': 'Sobre la comida y la bebida',
+    "The workbook's service fee: 10% is usual where service isn't in the price. Type 0 where it is.":
+      'El cargo por servicio del libro: lo usual es 10% donde el servicio no está en el precio. Escribe 0 donde sí lo está.',
+    'Trip currency': 'Moneda del viaje', 'What you pay in there': 'En la que pagas allá', 'What totals add up in': 'En la que se suman los totales',
+    'Search currencies': 'Buscar monedas', 'No currency by that name.': 'No hay una moneda con ese nombre.',
+    'Trip': 'Viaje', 'Name': 'Nombre', 'Where to?': '¿A dónde?', 'Duplicate': 'Duplicar', 'Delete': 'Eliminar',
+    'Delete trip': 'Eliminar viaje', '{name} and all its costs will be gone from this device.': '{name} y todos sus gastos se borrarán de este dispositivo.',
+    'Keep it': 'Conservarlo', 'Market rate': 'Tasa del mercado', 'The mid-market rate': 'La tasa media del mercado',
+    ' (your own)': ' (la tuya)', 'By card': 'Con tarjeta', '+{pct} card fee': '+{pct} de comisión de tarjeta',
+    'In cash, via dollars': 'En efectivo, con dólares', 'In cash': 'En efectivo',
+    'At the market rate until you type yours': 'A la tasa del mercado hasta que escribas la tuya',
+    'What 1 {cur} costs you each way, today.': 'Lo que te cuesta 1 {cur} de cada forma, hoy.',
+    'What paying by card abroad costs': 'Lo que cuesta pagar con tarjeta afuera',
+    'Paying by card abroad, your bank converts at about the market rate and adds its foreign transaction fee, usually 1–3% (some cards charge nothing). If a shop or ATM offers to charge you in your own currency, say no: their rate is usually worse.':
+      'Al pagar con tarjeta afuera, tu banco convierte a más o menos la tasa del mercado y suma su comisión por transacciones en el exterior, por lo general 1–3% (algunas tarjetas no cobran nada). Si una tienda o un cajero te ofrece cobrarte en tu propia moneda, di que no: su tasa suele ser peor.',
+    "Set your bank's fee on the Rates page. It only applies to card payments in {cur}; payments in {home} cost nothing extra.":
+      'Pon la comisión de tu banco en la página Tasas. Solo aplica a los pagos con tarjeta en {cur}; los pagos en {home} no cuestan nada extra.',
+    'another currency': 'otra moneda', 'Cash rate': 'Tasa del efectivo', 'What {cur} in cash costs you': 'Lo que te cuestan los {cur} en efectivo',
+    'What cash costs you': 'Lo que te cuesta el efectivo', 'Dollars, changed there': 'Dólares, cambiados allá',
+    "The exchange house's rate": 'La tasa de la casa de cambio',
+    'You buy dollars at home and change them into {cur} there. Type what a dollar costs at home and how many {cur} it gets you there (the "buy" rate for dollars on their board).':
+      'Compras dólares en casa y los cambias a {cur} allá. Escribe cuánto cuesta un dólar en casa y cuántos {cur} te dan por él allá (la tasa de "compra" de dólares en su tablero).',
+    'Exchange houses sell cash for a little more than the market rate and keep the difference. Type the rate on their board (the "sell" rate{for}), and every section paid in cash uses it.':
+      'Las casas de cambio venden el efectivo un poco por encima de la tasa del mercado y se quedan con la diferencia. Escribe la tasa de su tablero (la tasa de "venta"{for}) y todas las secciones pagadas en efectivo la usan.',
+    ' for {cur}': ' de {cur}',
+    "Type this airline's seat and bag prices in Seats and Bags.": 'Escribe los precios de asientos y maletas de esta aerolínea en Asientos y Maletas.',
+    'Included': 'Incluido', ' a way': ' por trayecto', ' a flight': ' por vuelo', 'First checked bag': 'Primera maleta de bodega',
+    'Second checked bag': 'Segunda maleta de bodega', 'Standard seat': 'Asiento estándar',
+    'Refreshing': 'Actualizando', 'Refresh': 'Actualizar', 'Imported': 'Importado', '{trips} added to this device.': '{trips} agregados a este dispositivo.',
+    "Couldn't import": 'No se pudo importar',
+    "That file isn't a trip backup. Export one from the Trips page and try it again.":
+      'Ese archivo no es una copia de seguridad de viajes. Exporta una desde la página Viajes e inténtalo de nuevo.',
+  };
+
+  /** Count words: [English one, English many, Spanish one, Spanish many]. */
+  const NOUNS = {
+    day: ['day', 'days', 'día', 'días'], night: ['night', 'nights', 'noche', 'noches'],
+    person: ['person', 'people', 'persona', 'personas'], flight: ['flight', 'flights', 'vuelo', 'vuelos'],
+    stop: ['stop', 'stops', 'escala', 'escalas'], bag: ['bag', 'bags', 'maleta', 'maletas'], trip: ['trip', 'trips', 'viaje', 'viajes'],
+  };
+
+  /** 'es' when the app or the browser is set to Spanish, else 'en'. */
+  function detect() {
+    try {
+      const fromApp = root.TripAndroid && typeof root.TripAndroid.locale === 'function' ? root.TripAndroid.locale() : '';
+      const nav = typeof navigator !== 'undefined' ? navigator : {};
+      const first = fromApp || (nav.languages && nav.languages[0]) || nav.language || '';
+      return /^es(?![a-z])/i.test(String(first).trim()) ? 'es' : 'en'; // es, es-CO, es_419
+    } catch (e) {
+      return 'en';
+    }
+  }
+
+  let lang = detect();
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+  function T(phrase, vars) {
+    let out = lang === 'es' && has(ES, phrase) ? ES[phrase] : phrase;
+    if (vars) out = out.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
+    return out;
+  }
+
+  function n(count, noun) {
+    const w = NOUNS[noun] || [noun, noun + 's', noun, noun + 's'];
+    return `${count} ${w[(lang === 'es' ? 2 : 0) + (count === 1 ? 0 : 1)]}`;
+  }
+
+  let names = null;
+  function currencyName(code, fallback) {
+    if (lang !== 'es') return fallback;
+    try {
+      names = names || new Intl.DisplayNames(['es'], { type: 'currency' });
+      const s = names.of(code);
+      return s && s !== code ? s.charAt(0).toUpperCase() + s.slice(1) : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  const api = { T, n, currencyName, ES, NOUNS, get lang() { return lang; }, setLang(l) { lang = l === 'es' ? 'es' : 'en'; } };
+  root.TripI18n = api;
+  if (typeof module !== 'undefined') module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);

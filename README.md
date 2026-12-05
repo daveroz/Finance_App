@@ -19,7 +19,7 @@ GitHub Pages serves it as it is: Settings, Pages, deploy from the branch root. I
 browser's menu.
 
 ```sh
-npm test           # the calculation tests (node --test), no dependencies
+npm test           # the calculation and translation tests (node --test), no dependencies
 ```
 
 ## The Android app
@@ -104,6 +104,12 @@ Each run's summary prints the APK's signing certificate (SHA-256), so you can ch
   figures. Each saved trip shows a small donut on its tile.
 - **Rates:** your home currency, the rate source and its age, the card fee, the trip's cash rates, and a manual rate
   for card payments when you already know the rate your bank gives.
+- **English or Spanish:** the planner speaks Spanish when the phone is set to Spanish (any region), and English
+  otherwise. On Android 13 and later you can also set the app's own language in Settings, Apps, Trip planner,
+  Language, and leave the phone as it is. In a browser it follows the browser's first language. Currency names come
+  in Spanish too, and the currency search finds them either way ("peso", "dólar"). Amounts keep the same digits in
+  both languages (1,250,000.50), and the names you type for trips and costs stay as you typed them. The sample trip
+  and a new trip get their names in the language the app opens in.
 
 ## The sections
 
@@ -198,6 +204,7 @@ The font is Futura 100 when it is installed on the device, and otherwise Jost (b
 ```
 index.html             the shell: pages, tab bar, dialog layer
 css/app.css            the planner's parts, on top of vendor/nova/tokens/nova.css
+js/i18n.js             the Spanish for every phrase, and which language to show
 js/data.js             sections, currencies, seed rates, airlines, stay platforms, the sample trip
 js/model.js            the calculation: lines, subtotals, card fees and cash rates, totals, the donut's shares
 js/rates.js            the rate chain and its cache
@@ -208,6 +215,7 @@ js/icons-extra.js      extra glyphs drawn in Nova's icon style
 android/               the Android app: a full-screen web view over the bundled planner (MainActivity.java)
 .github/workflows/     builds, signs and publishes the APK
 tests/model.test.js    workbook parity and calculation tests
+tests/i18n.test.js     every phrase in the app has its Spanish, with the same blanks
 tools/make_icon.py     draws the app icon (Android and web)
 sw.js, manifest.webmanifest, assets/   offline cache and app icons
 ```

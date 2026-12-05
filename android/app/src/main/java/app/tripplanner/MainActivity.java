@@ -110,15 +110,22 @@ public class MainActivity extends Activity {
             try (OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt")) {
                 if (out == null) throw new IOException("no stream");
                 out.write(text.getBytes(StandardCharsets.UTF_8));
-                Toast.makeText(this, "Trips saved", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.saved, Toast.LENGTH_SHORT).show();
             } catch (IOException e) {
-                Toast.makeText(this, "Couldn't save the file", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, R.string.save_failed, Toast.LENGTH_LONG).show();
             }
         }
     }
 
     /** What the page can ask of the app: window.TripAndroid. */
     private class Bridge {
+        /** The app's language, first choice first (e.g. "es-CO,en-US"): the phone's, or the one picked for this app
+         *  in Settings, Apps, Trip planner, Language. The page shows Spanish when it starts with "es". */
+        @JavascriptInterface
+        public String locale() {
+            return getResources().getConfiguration().getLocales().toLanguageTags();
+        }
+
         /** Export: the system's "save as" screen, then the backup is written where the user chose. */
         @JavascriptInterface
         public void save(String name, String text) {
@@ -132,7 +139,7 @@ public class MainActivity extends Activity {
                     startActivityForResult(i, SAVE_FILE);
                 } catch (ActivityNotFoundException e) {
                     saving = null;
-                    Toast.makeText(MainActivity.this, "No app here can save files", Toast.LENGTH_LONG).show();
+                    Toast.makeText(MainActivity.this, R.string.no_saver, Toast.LENGTH_LONG).show();
                 }
             });
         }

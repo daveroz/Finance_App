@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Planeador de viajes</string>
+    <string name="saved">Viajes guardados</string>
+    <string name="save_failed">No se pudo guardar el archivo</string>
+    <string name="no_saver">Ninguna app de este teléfono puede guardar archivos</string>
+</resources>

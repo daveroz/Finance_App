@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Trip planner</string>
+    <string name="saved">Trips saved</string>
+    <string name="save_failed">Couldn\'t save the file</string>
+    <string name="no_saver">No app here can save files</string>
 </resources>

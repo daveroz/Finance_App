@@ -122,47 +122,50 @@
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + (n++).toString(36);
   const item = (name, price, who, often, count) => ({ id: uid(), name, price, who: who || 'person', often: often || 'once', count: count || 1 });
 
-  /** The workbook's Trip tab, as a trip: 15 days, 3 people, flights and stay paid in pesos, the rest in euros. */
-  function sampleTrip() {
+  /** The workbook's Trip tab, as a trip: 15 days, 3 people, flights and stay paid in pesos, the rest in euros.
+   *  tr translates the trip's and its costs' names (TripI18n.T); they're then the user's to rename. */
+  function sampleTrip(tr) {
+    const L = tr || ((x) => x);
     return {
-      id: uid(), name: 'Europe', created: Date.now(), updated: Date.now(),
+      id: uid(), name: L('Europe'), created: Date.now(), updated: Date.now(),
       people: 3, days: 15, currency: 'EUR', rateMode: 'live', manualRate: 4069, cashVia: 'local', cashRate: null, usdRate: null, usdThere: null,
       sections: {
         flights: { currency: 'local', pay: 'card', airline: 'avianca', haul: 'long', roundTrip: true, stops: 0,
           seat: 'standard', bags: 1, cabin: false, seatPrice: null, bagPrice: null, cabinPrice: null,
-          items: [item('Tickets', 5500000, 'person', 'once')] },
+          items: [item(L('Tickets'), 5500000, 'person', 'once')] },
         stays: { currency: 'local', pay: 'card', platform: 'airbnb', nightly: 900000, nights: null,
           cleaning: null, service: null, tax: null, cityTax: 0, items: [] },
         food: { currency: 'foreign', pay: 'card', service: 10, items: [
-          item('Breakfast', 15, 'person', 'night'), item('Lunch', 30, 'person', 'night'),
-          item('Coffee and snacks', 7.5, 'person', 'night'), item('Dinner', 30, 'person', 'day')] },
+          item(L('Breakfast'), 15, 'person', 'night'), item(L('Lunch'), 30, 'person', 'night'),
+          item(L('Coffee and snacks'), 7.5, 'person', 'night'), item(L('Dinner'), 30, 'person', 'day')] },
         transit: { currency: 'foreign', pay: 'card', items: [
-          item('Airport to the stay', 40, 'person', 'once'), item('Out and back each day', 25, 'group', 'night', 2),
-          item('Stay to the airport', 40, 'person', 'once')] },
+          item(L('Airport to the stay'), 40, 'person', 'once'), item(L('Out and back each day'), 25, 'group', 'night', 2),
+          item(L('Stay to the airport'), 40, 'person', 'once')] },
         experiences: { currency: 'foreign', pay: 'card', items: [
-          item('Day trip by train', 100, 'person', 'once'), item('Second day trip', 100, 'person', 'once'),
-          item('Short train ride', 50, 'person', 'once')] },
+          item(L('Day trip by train'), 100, 'person', 'once'), item(L('Second day trip'), 100, 'person', 'once'),
+          item(L('Short train ride'), 50, 'person', 'once')] },
         insurance: { currency: 'local', pay: 'card', items: [item('Assist-365', 405000, 'group', 'once')] },
       },
     };
   }
 
   /** A new trip: the same shape with nothing priced yet (airline and stay estimates fill in as prices go in). */
-  function blankTrip(home, currency) {
+  function blankTrip(home, currency, tr) {
+    const L = tr || ((x) => x);
     return {
-      id: uid(), name: 'New trip', created: Date.now(), updated: Date.now(),
+      id: uid(), name: L('New trip'), created: Date.now(), updated: Date.now(),
       people: 2, days: 7, currency: currency || (home === 'EUR' ? 'USD' : 'EUR'), rateMode: 'live', manualRate: null, cashVia: 'local', cashRate: null, usdRate: null, usdThere: null,
       sections: {
         flights: { currency: 'local', pay: 'card', airline: 'avianca', haul: 'long', roundTrip: true, stops: 0,
           seat: 'none', bags: 1, cabin: false, seatPrice: null, bagPrice: null, cabinPrice: null,
-          items: [item('Tickets', 0, 'person', 'once')] },
+          items: [item(L('Tickets'), 0, 'person', 'once')] },
         stays: { currency: 'foreign', pay: 'card', platform: 'airbnb', nightly: 0, nights: null,
           cleaning: null, service: null, tax: null, cityTax: 0, items: [] },
         food: { currency: 'foreign', pay: 'card', service: 10, items: [
-          item('Breakfast', 0, 'person', 'night'), item('Lunch', 0, 'person', 'night'), item('Dinner', 0, 'person', 'day')] },
-        transit: { currency: 'foreign', pay: 'cash', items: [item('Airport transfers', 0, 'person', 'once', 2)] },
+          item(L('Breakfast'), 0, 'person', 'night'), item(L('Lunch'), 0, 'person', 'night'), item(L('Dinner'), 0, 'person', 'day')] },
+        transit: { currency: 'foreign', pay: 'cash', items: [item(L('Airport transfers'), 0, 'person', 'once', 2)] },
         experiences: { currency: 'foreign', pay: 'card', items: [] },
-        insurance: { currency: 'local', pay: 'card', items: [item('Travel insurance', 0, 'person', 'once')] },
+        insurance: { currency: 'local', pay: 'card', items: [item(L('Travel insurance'), 0, 'person', 'once')] },
       },
     };
   }

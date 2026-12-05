@@ -5,9 +5,11 @@
 (function (root) {
   const D = root.TripData;
   const KEY = 'tripPlanner.v1';
+  // names the planner gives (the sample trip, a new trip, a copy) in the phone's language; yours stay as typed
+  const tr = (s) => (root.TripI18n ? root.TripI18n.T(s) : s);
 
   function fresh() {
-    const t = D.sampleTrip();
+    const t = D.sampleTrip(tr);
     return { version: 1, settings: Object.assign({}, D.DEFAULT_SETTINGS), trips: [t], activeId: t.id };
   }
 
@@ -19,7 +21,7 @@
 
   /** Fills in what an older, hand-edited or imported trip lacks or gets wrong, so the planner never meets a hole. */
   function repair(trip, home) {
-    const base = D.blankTrip(home, isCode(trip.currency) ? trip.currency : undefined);
+    const base = D.blankTrip(home, isCode(trip.currency) ? trip.currency : undefined, tr);
     trip.sections = trip.sections && typeof trip.sections === 'object' ? trip.sections : {};
     for (const c of D.CATEGORIES) {
       const s = trip.sections[c.id] = Object.assign({}, base.sections[c.id], trip.sections[c.id] || {});
@@ -95,7 +97,7 @@
       const src = data.trips.find((t) => t.id === id);
       if (!src) return null;
       const copy = JSON.parse(JSON.stringify(src));
-      copy.id = D.uid(); copy.name = src.name + ' (copy)'; copy.created = copy.updated = Date.now();
+      copy.id = D.uid(); copy.name = src.name + tr(' (copy)'); copy.created = copy.updated = Date.now();
       for (const c of D.CATEGORIES) copy.sections[c.id].items.forEach((it) => { it.id = D.uid(); });
       data.trips.splice(data.trips.indexOf(src) + 1, 0, copy);
       save();
@@ -103,7 +105,7 @@
     },
     remove(id) {
       data.trips = data.trips.filter((t) => t.id !== id);
-      if (!data.trips.length) data.trips.push(D.blankTrip(data.settings.home));
+      if (!data.trips.length) data.trips.push(D.blankTrip(data.settings.home, undefined, tr));
       if (!data.trips.some((t) => t.id === data.activeId)) data.activeId = data.trips[0].id;
       save();
     },
