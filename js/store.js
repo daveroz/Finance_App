@@ -1,0 +1,121 @@
+/*
+ * The saved trips and settings, kept in this browser (localStorage), saved a moment after each change. Exports and
+ * imports a JSON backup so trips can move between devices.
+ */
+(function (root) {
+  const D = root.TripData;
+  const KEY = 'tripPlanner.v1';
+
+  function fresh() {
+    const t = D.sampleTrip();
+    return { version: 1, settings: Object.assign({}, D.DEFAULT_SETTINGS), trips: [t], activeId: t.id };
+  }
+
+  const isCode = (c) => typeof c === 'string' && /^[A-Z]{3}$/.test(c);
+  const int = (v, lo, hi, dflt) => (Number.isFinite(+v) ? Math.max(lo, Math.min(hi, Math.round(+v))) : dflt);
+  const amount = (v) => (Number.isFinite(+v) && +v >= 0 ? +v : 0);
+  const amountOrNull = (v) => (v == null || v === '' ? null : amount(v));
+  const oneOf = (v, list, dflt) => (list.includes(v) ? v : dflt);
+
+  /** Fills in what an older, hand-edited or imported trip lacks or gets wrong, so the planner never meets a hole. */
+  function repair(trip, home) {
+    const base = D.blankTrip(home, isCode(trip.currency) ? trip.currency : undefined);
+    trip.sections = trip.sections && typeof trip.sections === 'object' ? trip.sections : {};
+    for (const c of D.CATEGORIES) {
+      const s = trip.sections[c.id] = Object.assign({}, base.sections[c.id], trip.sections[c.id] || {});
+      s.currency = oneOf(s.currency, ['local', 'foreign'], 'local');
+      s.pay = oneOf(s.pay, ['card', 'cash'], 'card');
+      s.items = (Array.isArray(s.items) ? s.items : []).filter((it) => it && typeof it === 'object').map((it) => ({
+        id: typeof it.id === 'string' ? it.id : D.uid(), name: String(it.name == null ? '' : it.name).slice(0, 60),
+        price: amount(it.price), who: oneOf(it.who, ['group', 'person'], 'person'),
+        often: oneOf(it.often, ['once', 'day', 'night'], 'once'), count: int(it.count, 1, 99, 1) }));
+      for (const f of ['seatPrice', 'bagPrice', 'cabinPrice', 'cleaning', 'service', 'tax', 'nights']) if (f in s) s[f] = amountOrNull(s[f]);
+      for (const f of ['nightly', 'cityTax']) if (f in s) s[f] = amount(s[f]);
+      if (c.id === 'food') s.service = amount(s.service);
+      if (c.id === 'flights') {
+        if (s.airline !== 'custom' && !D.AIRLINE[s.airline]) s.airline = D.AIRLINES[0].id;
+        s.haul = oneOf(s.haul, ['short', 'long'], 'long');
+        s.seat = oneOf(s.seat, ['none', 'standard', 'extra'], 'none');
+        s.bags = int(s.bags, 0, 2, 1); s.stops = int(s.stops, 0, 2, 0);
+        s.roundTrip = s.roundTrip !== false; s.cabin = !!s.cabin;
+      }
+      if (c.id === 'stays' && !D.STAYS[s.platform]) s.platform = 'airbnb';
+    }
+    if (typeof trip.id !== 'string') trip.id = base.id;
+    trip.name = String(trip.name == null ? base.name : trip.name).slice(0, 40);
+    trip.people = int(trip.people, 1, 60, base.people);
+    trip.days = int(trip.days, 1, 365, base.days);
+    if (!isCode(trip.currency)) trip.currency = base.currency;
+    trip.rateMode = oneOf(trip.rateMode, ['live', 'manual'], 'live');
+    trip.manualRate = trip.manualRate > 0 ? +trip.manualRate : null;
+    for (const k of ['created', 'updated']) if (!Number.isFinite(trip[k])) trip[k] = Date.now();
+    return trip;
+  }
+
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (s && Array.isArray(s.trips) && s.trips.length) {
+        s.settings = Object.assign({}, D.DEFAULT_SETTINGS, s.settings || {});
+        if (!isCode(s.settings.home)) s.settings.home = D.DEFAULT_SETTINGS.home;
+        s.trips.forEach((t) => repair(t, s.settings.home));
+        if (!s.trips.some((t) => t.id === s.activeId)) s.activeId = s.trips[0].id;
+        return s;
+      }
+    } catch (e) { /* first visit, or storage off */ }
+    return fresh();
+  }
+
+  let data = load();
+  let timer = 0;
+
+  function saveNow() {
+    clearTimeout(timer);
+    try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch (e) { return false; }
+  }
+  function save() { clearTimeout(timer); timer = setTimeout(saveNow, 250); }
+
+  const api = {
+    get data() { return data; },
+    get settings() { return data.settings; },
+    get trips() { return data.trips; },
+    get active() { return data.trips.find((t) => t.id === data.activeId) || data.trips[0]; },
+    save, saveNow,
+    touch(trip) { (trip || api.active).updated = Date.now(); save(); },
+    open(id) { if (data.trips.some((t) => t.id === id)) { data.activeId = id; save(); } },
+    add(trip) { data.trips.unshift(trip); data.activeId = trip.id; save(); return trip; },
+    duplicate(id) {
+      const src = data.trips.find((t) => t.id === id);
+      if (!src) return null;
+      const copy = JSON.parse(JSON.stringify(src));
+      copy.id = D.uid(); copy.name = src.name + ' (copy)'; copy.created = copy.updated = Date.now();
+      for (const c of D.CATEGORIES) copy.sections[c.id].items.forEach((it) => { it.id = D.uid(); });
+      data.trips.splice(data.trips.indexOf(src) + 1, 0, copy);
+      save();
+      return copy;
+    },
+    remove(id) {
+      data.trips = data.trips.filter((t) => t.id !== id);
+      if (!data.trips.length) data.trips.push(D.blankTrip(data.settings.home));
+      if (!data.trips.some((t) => t.id === data.activeId)) data.activeId = data.trips[0].id;
+      save();
+    },
+    exportJSON() { return JSON.stringify({ app: 'trip-planner', version: 1, exported: new Date().toISOString(), settings: data.settings, trips: data.trips }, null, 2); },
+    /** Adds the trips of a backup (new ids where they clash). Returns how many came in. */
+    importJSON(text) {
+      const j = JSON.parse(text);
+      const trips = Array.isArray(j) ? j : j.trips;
+      if (!Array.isArray(trips) || !trips.length) throw new Error('No trips in that file');
+      let n = 0;
+      for (const t of trips) {
+        if (!t || typeof t !== 'object') continue;
+        const trip = repair(JSON.parse(JSON.stringify(t)), data.settings.home);
+        if (data.trips.some((x) => x.id === trip.id)) trip.id = D.uid();
+        data.trips.push(trip); n++;
+      }
+      save();
+      return n;
+    },
+  };
+  root.TripStore = api;
+})(typeof window !== 'undefined' ? window : globalThis);

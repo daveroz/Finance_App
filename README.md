@@ -1,0 +1,139 @@
+# Trip planner
+
+Plan what a trip will cost before you go: flights, stays, food, getting around, experiences and insurance. Each section
+says whether you pay in your own currency or theirs, by card or in cash. The total shows in either currency, for the
+whole group, a person or a day. It is built on the **Trip** tab of `Finance_Book_2.xlsx` and dressed in
+[Nova](https://github.com/daveroz/Nova_Visuals), Worldly's visual language.
+
+## Run it
+
+A static web app with no build step and nothing to install.
+
+```sh
+npm start          # or: python3 -m http.server 8080
+# then open http://localhost:8080
+```
+
+Opening `index.html` straight from the file system works too. Live rates and the offline cache need `http(s)`.
+GitHub Pages serves it as it is: Settings, Pages, deploy from the branch root. It installs as an app (PWA) from the
+browser's menu.
+
+```sh
+npm test           # the calculation tests (node --test), no dependencies
+```
+
+## What it does
+
+- **Top of the plan:** the trip total, which you can flip between your currency and the trip's, plus a person and a
+  day. Below it are people and days (with steppers) and the trip currency with today's rate.
+- **Six sections**, each with a subtotal and two segmented controls:
+  - **Currency:** your money or theirs. Switching converts the prices already typed, so the total moves only by the fee.
+  - **Card or cash:** foreign card purchases add the card fee (default 2%). Foreign cash adds the exchange spread
+    (default 3%). Both are set on the Rates page. Payments in your own currency carry no fee.
+- **Flights:** pick an airline (29 carriers) and set short- or long-haul, one way or round trip, and stops. Seats are
+  estimated per flight (every take-off), checked bags per direction, and a cabin bag only where the airline charges
+  for one. Every estimate can be replaced with the price you actually see.
+- **Stays:** Airbnb, Booking.com or Hotel, each with its own cleaning fee, guest service fee and taxes (below). Add an
+  optional city tax per person per night.
+- **Trips:** save as many as you like, duplicate one to compare versions, and export or import a JSON backup. Trips
+  are kept in this browser (localStorage).
+- **Summary:** a 10 × 10 waffle where each lamp is 1% of the trip. Tap a lamp or a category to light only its lamps.
+  The category list below it is the table view, with totals and per-person figures.
+- **Rates:** your home currency, the rate source and its age, the card and cash fees, and a manual rate for when you
+  already know the rate you will get.
+
+## The sections
+
+| Workbook (Trip tab)   | Planner              |
+|-----------------------|----------------------|
+| Flights               | **Flights**          |
+| Lodging               | **Stays**            |
+| Meals                 | **Food & drink**     |
+| Transport             | **Getting around**   |
+| Activities            | **Experiences**      |
+| Insurance             | **Travel insurance** |
+
+The sample trip ("Europe": 3 people, 15 days, euros) starts from the sheet's inputs. With the sheet's flat seat and bag
+prices typed in, `tests/model.test.js` matches its flights, meals, transport, activities and insurance totals line by
+line. The food check also adds the new 10% service charge. Out of the box, the sample uses Avianca's seat and bag
+estimates instead. Two quirks in the sheet:
+
+- The activities total (`D46 = SUM(D43:D44)`) leaves out the third train ride. The planner counts all three.
+- `I46` reads the Meals currency flag (`$B$24`) instead of Activities' own (`$B$41`). Both are "N" in the sheet, so
+  the figure doesn't change.
+
+The sheet's lodging cleaning (2% a night) and taxes (4% a night) are replaced by the platform estimates below.
+
+## How a line is priced
+
+```
+quantity  = count × (people, if it is for each person) × (days | nights = days − 1 | once)
+in home   = price × quantity × rate × (1 + card fee or cash spread)    (no fee when paid in your own currency)
+```
+
+- **Food & drink** adds a service charge (default 10%) on top.
+- **Flights:** fares are typed per person. Estimates are:
+  - seats: per person, per flight. A round trip with one stop is 4 flights.
+  - checked bags: per person, per direction (first and second bag priced apart).
+  - cabin bag: only where the airline charges for it.
+
+  Fees are typical USD figures for the cheapest economy fare, converted at today's rate. They are estimates and vary
+  by route and date.
+- **Stays:** nightly price × nights, then:
+
+  | Platform    | Cleaning (once)       | Guest service fee | Taxes |
+  |-------------|-----------------------|-------------------|-------|
+  | Airbnb      | about 40% of a night  | 14.2%             | 8%    |
+  | Booking.com | about 15% of a night  | none              | 10%   |
+  | Hotel       | included              | none              | 12%   |
+
+  Taxes apply to nights plus cleaning. Each figure can be overridden.
+
+## Rates
+
+Rates come from the same sources, in the same order, as Worldly's currency converter widget (`Fetcher.java` in
+Widget-App):
+
+1. **Wise** live mid-market rate, where the browser allows it.
+2. **fawazahmed0/currency-api**: the daily table via jsDelivr, or `currency-api.pages.dev` if that fails.
+3. **open.er-api.com**.
+
+The table is cached for an hour. Until the first answer arrives, the planner uses Worldly's built-in rates, so it
+works offline. Wise usually refuses requests from a web page (CORS), so the daily table is the source you will
+normally see.
+
+## Nova
+
+`vendor/nova/` is copied unchanged from Nova_Visuals: tokens, light, icons, face and flags. What the planner takes from
+it:
+
+- the black room, navy glass cards with icy rims, one light (ice key `#8FCBFF`) and chrome big figures
+- bold, spaced capitals for labels and actions
+- one face per screen
+- one light pill at a time, the frosted tab bar, and dialogs that close on a tap outside or Escape
+
+Some choices follow Nova's rules:
+
+- **Segmented controls, not switches:** each control states both of its choices, the way Nova's switches do.
+- **The waffle uses one light:** the six categories are six shades of the ice key, from light to deep, in the order
+  you plan them. The shades were checked for colour-blind separation. Each lamp is named in the readout and the
+  legend, so colour is never the only label.
+
+The font is Futura 100 when it is installed on the device, and otherwise Jost (bundled, SIL OFL; see
+`fonts/JOST-OFL.txt`). Futura 100 is not redistributed.
+
+## Files
+
+```
+index.html             the shell: pages, tab bar, dialog layer
+css/app.css            the planner's parts, on top of vendor/nova/tokens/nova.css
+js/data.js             sections, currencies, seed rates, airlines, stay platforms, the sample trip
+js/model.js            the calculation: lines, subtotals, fees, totals, waffle cells
+js/rates.js            the rate chain and its cache
+js/store.js            saved trips and settings, backup import and export
+js/morph.js            patches the page in place so controls animate instead of jumping
+js/app.js              rendering and interaction
+js/icons-extra.js      extra glyphs drawn in Nova's icon style
+tests/model.test.js    workbook parity and calculation tests
+sw.js, manifest.webmanifest, assets/   offline cache and app icons
+```

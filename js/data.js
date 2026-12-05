@@ -1,0 +1,168 @@
+/*
+ * The planner's reference data: the six categories, the currencies (with the flag each one shows, as Worldly's
+ * Util.countryOfCurrency), typical airline seat and bag fees, the stay platforms' cleaning, fee and tax estimates,
+ * and the sample trip rebuilt from the workbook's Trip tab. Plain data, no DOM: Node's tests load it too.
+ */
+(function (root) {
+  /** The six categories, in the order they're planned and drawn (the waffle fills in this order). */
+  const CATEGORIES = [
+    { id: 'flights', name: 'Flights', icon: 'plane', line: 'Fares, seats and bags' },
+    { id: 'stays', name: 'Stays', icon: 'bed', line: 'Nights, cleaning, fees and taxes' },
+    { id: 'food', name: 'Food & drink', icon: 'dining', line: 'Breakfast to dinner, with service' },
+    { id: 'transit', name: 'Getting around', icon: 'transit', line: 'Transfers, cars, buses and trains' },
+    { id: 'experiences', name: 'Experiences', icon: 'ticket', line: 'Tours, tickets and days out' },
+    { id: 'insurance', name: 'Travel insurance', icon: 'status', line: 'Medical and trip cover' },
+  ];
+
+  /** Lamp colours for the waffle: one hue, Nova's ice light, light to deep, fixed per category (never by rank).
+   *  Validated as an ordinal ramp on the glass: monotone lightness, steps >= 0.06 L, darkest 3.35 : 1. */
+  const LAMPS = ['#DCF2FF', '#A8D7FF', '#79BBF3', '#4A9FE3', '#1183CD', '#0068AD'];
+
+  /** Currencies: code, name, the country whose round flag stands for it, decimals shown on small amounts. */
+  const CURRENCIES = [
+    ['COP', 'Colombian Peso', 'co', 0], ['EUR', 'Euro', 'eu', 2], ['USD', 'US Dollar', 'us', 2],
+    ['GBP', 'British Pound', 'gb', 2], ['CHF', 'Swiss Franc', 'ch', 2], ['MXN', 'Mexican Peso', 'mx', 2],
+    ['BRL', 'Brazilian Real', 'br', 2], ['ARS', 'Argentine Peso', 'ar', 0], ['CLP', 'Chilean Peso', 'cl', 0],
+    ['PEN', 'Peruvian Sol', 'pe', 2], ['UYU', 'Uruguayan Peso', 'uy', 0], ['CRC', 'Costa Rican Colón', 'cr', 0],
+    ['DOP', 'Dominican Peso', 'do', 0], ['PAB', 'Panamanian Balboa', 'pa', 2], ['GTQ', 'Guatemalan Quetzal', 'gt', 2],
+    ['BOB', 'Bolivian Boliviano', 'bo', 2], ['PYG', 'Paraguayan Guaraní', 'py', 0], ['CAD', 'Canadian Dollar', 'ca', 2],
+    ['AUD', 'Australian Dollar', 'au', 2], ['NZD', 'New Zealand Dollar', 'nz', 2], ['JPY', 'Japanese Yen', 'jp', 0],
+    ['CNY', 'Chinese Yuan', 'cn', 2], ['KRW', 'South Korean Won', 'kr', 0], ['INR', 'Indian Rupee', 'in', 0],
+    ['THB', 'Thai Baht', 'th', 0], ['SGD', 'Singapore Dollar', 'sg', 2], ['HKD', 'Hong Kong Dollar', 'hk', 2],
+    ['IDR', 'Indonesian Rupiah', 'id', 0], ['MYR', 'Malaysian Ringgit', 'my', 2], ['PHP', 'Philippine Peso', 'ph', 0],
+    ['AED', 'UAE Dirham', 'ae', 2], ['SAR', 'Saudi Riyal', 'sa', 2], ['TRY', 'Turkish Lira', 'tr', 0],
+    ['ILS', 'Israeli New Shekel', 'il', 2], ['EGP', 'Egyptian Pound', 'eg', 0], ['ZAR', 'South African Rand', 'za', 2],
+    ['SEK', 'Swedish Krona', 'se', 0], ['NOK', 'Norwegian Krone', 'no', 0], ['DKK', 'Danish Krone', 'dk', 0],
+    ['ISK', 'Icelandic Króna', 'is', 0], ['PLN', 'Polish Złoty', 'pl', 2], ['CZK', 'Czech Koruna', 'cz', 0],
+    ['HUF', 'Hungarian Forint', 'hu', 0], ['RON', 'Romanian Leu', 'ro', 2], ['BGN', 'Bulgarian Lev', 'bg', 2],
+  ].map(([code, name, cc, dp]) => ({ code, name, cc, dp }));
+  const CURRENCY = Object.fromEntries(CURRENCIES.map((c) => [c.code, c]));
+
+  /**
+   * Built-in rates, units of COP per 1 unit, used only until the first live answer (and marked as an estimate):
+   * Worldly's own Rates screen (USD 3,921 · EUR 4,410 · GBP 5,121 · CHF 4,580) and cross rates near them.
+   */
+  const SEED_RATES = {
+    base: 'COP', date: '2026-12-02',
+    table: { COP: 1, USD: 3921, EUR: 4410, GBP: 5121, CHF: 4580, MXN: 212, BRL: 726, CAD: 2841, AUD: 2563,
+      JPY: 26.1, PEN: 1089, CLP: 4.13, ARS: 2.8, UYU: 97, DOP: 62, PAB: 3921, CRC: 7.8, GTQ: 509, AED: 1067,
+      TRY: 95, SEK: 410, NOK: 385, DKK: 591, PLN: 1036, CZK: 178, HUF: 11.2, THB: 118, SGD: 3020, HKD: 504,
+      CNY: 545, KRW: 2.75, INR: 44.5, ZAR: 222, NZD: 2296, ILS: 1180, EGP: 79, ISK: 30.5, RON: 886, BGN: 2255 },
+  };
+
+  /**
+   * Typical add-on fees for the cheapest economy fare, in USD per person: seats per flight (each take-off),
+   * bags per direction (checked through). [short-haul, long-haul]. Gathered from the airlines' published fee
+   * tables (2025-26); they move with route, fare and date, so the planner shows them as estimates (~) and lets you
+   * type the real price. Long-haul 0 on a short-haul-only carrier means it flies short-haul only.
+   */
+  const AIRLINES = [
+    // Latin America
+    ['avianca', 'Avianca', 'AV', 'full', 'Colombia', { seat: [15, 45], extra: [32, 95], bag1: [40, 80], bag2: [60, 120], cabin: [30, 40] }],
+    ['latam', 'LATAM', 'LA', 'full', 'Chile · Brazil', { seat: [12, 40], extra: [28, 85], bag1: [40, 75], bag2: [60, 110], cabin: [25, 0] }],
+    ['copa', 'Copa Airlines', 'CM', 'full', 'Panama', { seat: [20, 30], extra: [45, 65], bag1: [45, 60], bag2: [75, 100], cabin: [0, 0] }],
+    ['aeromexico', 'Aeroméxico', 'AM', 'full', 'Mexico', { seat: [15, 40], extra: [40, 90], bag1: [35, 70], bag2: [50, 100], cabin: [0, 0] }],
+    ['arajet', 'Arajet', 'DM', 'low', 'Dominican Republic', { seat: [12, 20], extra: [25, 40], bag1: [35, 50], bag2: [50, 70], cabin: [30, 40] }],
+    ['wingo', 'Wingo', 'P5', 'low', 'Colombia', { seat: [8, 0], extra: [15, 0], bag1: [30, 0], bag2: [45, 0], cabin: [25, 0] }],
+    ['jetsmart', 'JetSMART', 'JA', 'low', 'Chile · Colombia', { seat: [8, 0], extra: [15, 0], bag1: [25, 0], bag2: [40, 0], cabin: [20, 0] }],
+    ['sky', 'Sky Airline', 'H2', 'low', 'Chile · Peru', { seat: [8, 12], extra: [15, 25], bag1: [25, 40], bag2: [40, 55], cabin: [20, 30] }],
+    ['volaris', 'Volaris', 'Y4', 'low', 'Mexico', { seat: [10, 15], extra: [20, 30], bag1: [30, 45], bag2: [45, 60], cabin: [30, 40] }],
+    // North America
+    ['american', 'American Airlines', 'AA', 'full', 'United States', { seat: [20, 50], extra: [45, 110], bag1: [35, 75], bag2: [45, 100], cabin: [0, 0] }],
+    ['united', 'United Airlines', 'UA', 'full', 'United States', { seat: [20, 50], extra: [45, 110], bag1: [35, 75], bag2: [50, 100], cabin: [0, 0] }],
+    ['delta', 'Delta Air Lines', 'DL', 'full', 'United States', { seat: [20, 50], extra: [50, 120], bag1: [35, 75], bag2: [45, 100], cabin: [0, 0] }],
+    ['jetblue', 'JetBlue', 'B6', 'full', 'United States', { seat: [15, 40], extra: [40, 100], bag1: [35, 70], bag2: [50, 105], cabin: [0, 0] }],
+    ['spirit', 'Spirit Airlines', 'NK', 'low', 'United States', { seat: [15, 20], extra: [50, 60], bag1: [45, 55], bag2: [60, 70], cabin: [50, 55] }],
+    ['aircanada', 'Air Canada', 'AC', 'full', 'Canada', { seat: [20, 45], extra: [45, 100], bag1: [35, 75], bag2: [50, 100], cabin: [0, 0] }],
+    // Europe
+    ['iberia', 'Iberia', 'IB', 'full', 'Spain', { seat: [12, 45], extra: [30, 90], bag1: [28, 75], bag2: [45, 120], cabin: [0, 0] }],
+    ['aireuropa', 'Air Europa', 'UX', 'full', 'Spain', { seat: [12, 40], extra: [25, 80], bag1: [30, 70], bag2: [50, 110], cabin: [0, 0] }],
+    ['airfrance', 'Air France', 'AF', 'full', 'France', { seat: [15, 45], extra: [35, 95], bag1: [30, 75], bag2: [50, 110], cabin: [0, 0] }],
+    ['klm', 'KLM', 'KL', 'full', 'Netherlands', { seat: [15, 45], extra: [35, 95], bag1: [30, 75], bag2: [50, 110], cabin: [0, 0] }],
+    ['lufthansa', 'Lufthansa', 'LH', 'full', 'Germany', { seat: [15, 45], extra: [35, 100], bag1: [30, 75], bag2: [50, 120], cabin: [0, 0] }],
+    ['ba', 'British Airways', 'BA', 'full', 'United Kingdom', { seat: [20, 50], extra: [45, 110], bag1: [35, 75], bag2: [60, 120], cabin: [0, 0] }],
+    ['tap', 'TAP Air Portugal', 'TP', 'full', 'Portugal', { seat: [10, 40], extra: [30, 80], bag1: [30, 70], bag2: [50, 110], cabin: [0, 0] }],
+    ['turkish', 'Turkish Airlines', 'TK', 'full', 'Türkiye', { seat: [10, 30], extra: [30, 70], bag1: [0, 0], bag2: [40, 90], cabin: [0, 0] }],
+    ['vueling', 'Vueling', 'VY', 'low', 'Spain', { seat: [8, 0], extra: [20, 0], bag1: [25, 0], bag2: [40, 0], cabin: [18, 0] }],
+    ['ryanair', 'Ryanair', 'FR', 'low', 'Ireland', { seat: [10, 0], extra: [25, 0], bag1: [40, 0], bag2: [55, 0], cabin: [20, 0] }],
+    ['easyjet', 'easyJet', 'U2', 'low', 'United Kingdom', { seat: [10, 0], extra: [25, 0], bag1: [40, 0], bag2: [55, 0], cabin: [18, 0] }],
+    ['wizz', 'Wizz Air', 'W6', 'low', 'Hungary', { seat: [10, 0], extra: [25, 0], bag1: [40, 0], bag2: [55, 0], cabin: [20, 0] }],
+    // Middle East
+    ['emirates', 'Emirates', 'EK', 'full', 'United Arab Emirates', { seat: [25, 45], extra: [60, 120], bag1: [0, 0], bag2: [60, 110], cabin: [0, 0] }],
+    ['qatar', 'Qatar Airways', 'QR', 'full', 'Qatar', { seat: [20, 40], extra: [60, 120], bag1: [0, 0], bag2: [60, 110], cabin: [0, 0] }],
+  ].map(([id, name, code, kind, home, fees]) => ({ id, name, code, kind, home, fees, longHaul: fees.seat[1] > 0 }));
+  const AIRLINE = Object.fromEntries(AIRLINES.map((a) => [a.id, a]));
+
+  /**
+   * What each kind of stay adds to the nights. Cleaning is charged once per stay, as a share of one night's price;
+   * the service fee and taxes are percentages of nights + cleaning. All of them can be replaced by the real figure.
+   *  - Airbnb: hosts' cleaning fees run about 40% of a night; Airbnb's guest fee is up to 14.2% (0 where the price
+   *    already includes it); occupancy taxes Airbnb collects average about 8%.
+   *  - Booking.com: no guest fee; apartments sometimes add cleaning (about 15% of a night across listings); VAT and
+   *    city taxes not in the shown price average about 10%.
+   *  - Hotel: housekeeping is included; VAT, sales and city taxes added at the desk average about 12%.
+   */
+  const STAYS = {
+    airbnb: { name: 'Airbnb', cleaning: 0.4, service: 14.2, tax: 8,
+      cleaningNote: 'Once per stay, about 40% of a night', serviceNote: "Airbnb's guest fee", taxNote: 'Occupancy taxes Airbnb collects' },
+    booking: { name: 'Booking.com', cleaning: 0.15, service: 0, tax: 10,
+      cleaningNote: 'Some apartments charge it once, about 15% of a night', serviceNote: 'No guest fee', taxNote: 'VAT and city tax not in the shown price' },
+    hotel: { name: 'Hotel', cleaning: 0, service: 0, tax: 12,
+      cleaningNote: 'Housekeeping is included', serviceNote: 'No service fee', taxNote: 'VAT, sales and city taxes at the desk' },
+  };
+
+  const DEFAULT_SETTINGS = { home: 'COP', cardFee: 2, cashFee: 3 };
+
+  let n = 0;
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + (n++).toString(36);
+  const item = (name, price, who, often, count) => ({ id: uid(), name, price, who: who || 'person', often: often || 'once', count: count || 1 });
+
+  /** The workbook's Trip tab, as a trip: 15 days, 3 people, flights and stay paid in pesos, the rest in euros. */
+  function sampleTrip() {
+    return {
+      id: uid(), name: 'Europe', created: Date.now(), updated: Date.now(),
+      people: 3, days: 15, currency: 'EUR', rateMode: 'live', manualRate: 4069,
+      sections: {
+        flights: { currency: 'local', pay: 'card', airline: 'avianca', haul: 'long', roundTrip: true, stops: 0,
+          seat: 'standard', bags: 1, cabin: false, seatPrice: null, bagPrice: null, cabinPrice: null,
+          items: [item('Tickets', 5500000, 'person', 'once')] },
+        stays: { currency: 'local', pay: 'card', platform: 'airbnb', nightly: 900000, nights: null,
+          cleaning: null, service: null, tax: null, cityTax: 0, items: [] },
+        food: { currency: 'foreign', pay: 'card', service: 10, items: [
+          item('Breakfast', 15, 'person', 'night'), item('Lunch', 30, 'person', 'night'),
+          item('Coffee and snacks', 7.5, 'person', 'night'), item('Dinner', 30, 'person', 'day')] },
+        transit: { currency: 'foreign', pay: 'card', items: [
+          item('Airport to the stay', 40, 'person', 'once'), item('Out and back each day', 25, 'group', 'night', 2),
+          item('Stay to the airport', 40, 'person', 'once')] },
+        experiences: { currency: 'foreign', pay: 'card', items: [
+          item('Day trip by train', 100, 'person', 'once'), item('Second day trip', 100, 'person', 'once'),
+          item('Short train ride', 50, 'person', 'once')] },
+        insurance: { currency: 'local', pay: 'card', items: [item('Assist-365', 405000, 'group', 'once')] },
+      },
+    };
+  }
+
+  /** A new trip: the same shape with nothing priced yet (airline and stay estimates fill in as prices go in). */
+  function blankTrip(home, currency) {
+    return {
+      id: uid(), name: 'New trip', created: Date.now(), updated: Date.now(),
+      people: 2, days: 7, currency: currency || (home === 'EUR' ? 'USD' : 'EUR'), rateMode: 'live', manualRate: null,
+      sections: {
+        flights: { currency: 'local', pay: 'card', airline: 'avianca', haul: 'long', roundTrip: true, stops: 0,
+          seat: 'none', bags: 1, cabin: false, seatPrice: null, bagPrice: null, cabinPrice: null,
+          items: [item('Tickets', 0, 'person', 'once')] },
+        stays: { currency: 'foreign', pay: 'card', platform: 'airbnb', nightly: 0, nights: null,
+          cleaning: null, service: null, tax: null, cityTax: 0, items: [] },
+        food: { currency: 'foreign', pay: 'card', service: 10, items: [
+          item('Breakfast', 0, 'person', 'night'), item('Lunch', 0, 'person', 'night'), item('Dinner', 0, 'person', 'day')] },
+        transit: { currency: 'foreign', pay: 'cash', items: [item('Airport transfers', 0, 'person', 'once', 2)] },
+        experiences: { currency: 'foreign', pay: 'card', items: [] },
+        insurance: { currency: 'local', pay: 'card', items: [item('Travel insurance', 0, 'person', 'once')] },
+      },
+    };
+  }
+
+  root.TripData = { CATEGORIES, LAMPS, CURRENCIES, CURRENCY, SEED_RATES, AIRLINES, AIRLINE, STAYS,
+    DEFAULT_SETTINGS, sampleTrip, blankTrip, item, uid };
+  if (typeof module !== 'undefined') module.exports = root.TripData;
+})(typeof window !== 'undefined' ? window : globalThis);

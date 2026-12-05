@@ -1,0 +1,303 @@
+/*
+ * Nova: Worldly's visual language, for the web. The reference implementation of the tokens in nova.tokens.json.
+ *
+ * Load this, tokens/light.js (the light), icons/icons.js (the icons) and, for the robot, face/eyes.js + face/face.js;
+ * tokens/nova.js wires the segmented controls and tab bars. Build a page on .room, its cards as .card, and use .head,
+ * .section, .hint, .list/.row, .tiles/.tile, .seg, .btn, .pill, .disc, .well, .chrome and .tabbar.
+ * The light (--light-*) defaults to Worldly's own ice; NovaLight.apply() sets it to a song's colour.
+ */
+
+@font-face { font-family: 'Futura 100'; font-weight: 500; font-style: normal;
+  src: local('Futura 100 Text Medium'), local('Futura100-TextMedium'), url('../fonts/futura100-text-medium.otf') format('opentype'); }
+@font-face { font-family: 'Futura 100'; font-weight: 700; font-style: normal;
+  src: local('Futura 100 Bold'), local('Futura100-Bold'), url('../fonts/futura100-bold.otf') format('opentype'); }
+
+:root {
+  /* surfaces */
+  --room: #000000;
+  --glass: #090B12;
+  --glass-rgb: 9 11 18;
+  --glass-opacity: 0.96;          /* app cards; widgets 0.84 */
+  --ice: #E2EEFF;
+  --ice-rgb: 226 238 255;
+  /* text */
+  --text: #EEF4F8;
+  --text-soft: #C9D4DD;
+  --muted: #8FA0B3;
+  --dim: #6F8091;
+  --on: #F4F7FA;
+  --off: #7D8899;
+  --eyes: #F5F4FA;
+  /* signals */
+  --green: #34D399;
+  --amber: #EB9438;
+  /* parts */
+  --track: #10131A;
+  --pill-top: #2C313B;
+  --pill-bottom: #22262E;
+  --disc: #1E222A;
+  --allow: #2A2F39;
+  --allow-pressed: #363C48;
+  --light-pill: #EEF2F7;
+  --ink: #0B0D12;
+  /* the light: Worldly's own ice until NovaLight.apply() sets a song's */
+  --light-key: #8FCBFF;   --light-key-rgb: 143 203 255;
+  --light-hot: #E9F6FF;   --light-hot-rgb: 233 246 255;
+  --light-deep: #2F7FE8;  --light-deep-rgb: 47 127 232;
+  --light-line: #ADD6F8;
+  --light-quiet: #B3D1EA;
+  --light-lit-fill: #8FCBFF;
+  --light-lit-rim: #D2E6F5;   --light-lit-rim-rgb: 210 230 245;
+  --light-on-lit: #0B0A12;
+  --light-dark-fill: #191F2C;
+  --light-dark-rim: #DDECFE;  --light-dark-rim-rgb: 221 236 254;
+  /* type */
+  --font: 'Futura 100', 'Jost', 'Futura', 'Century Gothic', system-ui, sans-serif;
+  /* shape */
+  --r-control: 12px;
+  --r-card: 22px;
+  --r-widget: 28px;
+  --r-track: 14px;
+  /* space */
+  --page: 18px;
+  --gap: 10px;
+  --tabbar: 70px;
+  --inset-top: 30px;     /* the status bar */
+  --inset-bottom: 16px;  /* the gesture bar */
+  /* motion */
+  --ease-decel: cubic-bezier(0.15, 0.65, 0.3, 1);   /* Android's DecelerateInterpolator(1.6) */
+  --ease-inout: cubic-bezier(0.42, 0, 0.58, 1);
+  /* the frost in the glass: faint light and dark specks */
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='128' height='128'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.07 -0.028'/></filter><rect width='128' height='128' filter='url(%23n)'/></svg>");
+  /* the room's light reflected in the glass: a faint band slanting across its top right (Optics.reflection) */
+  --reflection: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><linearGradient id='a' x1='60' x2='78' y1='0' y2='0' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%23fff' stop-opacity='0'/><stop offset='.3' stop-color='%23fff' stop-opacity='.035'/><stop offset='.7' stop-color='%23fff' stop-opacity='.019'/><stop offset='1' stop-color='%23fff' stop-opacity='0'/></linearGradient><linearGradient id='d' x1='0' x2='0' y1='0' y2='62' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%23fff'/><stop offset='1' stop-color='%23fff' stop-opacity='0'/></linearGradient><mask id='m'><rect width='100' height='100' fill='url(%23d)'/></mask></defs><polygon points='60,0 78,0 48,62 30,62' fill='url(%23a)' mask='url(%23m)'/></svg>");
+  /* the glint where the top left corner catches the light (for a 22 px radius; it scales with the radius) */
+  --glint: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'><defs><radialGradient id='h'><stop offset='0' stop-color='%23DCEBFF' stop-opacity='.5'/><stop offset='.3' stop-color='%23DCEBFF' stop-opacity='.13'/><stop offset='1' stop-color='%23DCEBFF' stop-opacity='0'/></radialGradient><linearGradient id='s' x1='0' x2='1'><stop offset='0' stop-color='%239CCBFF' stop-opacity='0'/><stop offset='.5' stop-color='%23F4F8FF' stop-opacity='.55'/><stop offset='1' stop-color='%239CCBFF' stop-opacity='0'/></linearGradient><linearGradient id='r' x1='0' x2='1'><stop offset='0' stop-color='%239CCBFF' stop-opacity='0'/><stop offset='.5' stop-color='%23F4F8FF' stop-opacity='.24'/><stop offset='1' stop-color='%239CCBFF' stop-opacity='0'/></linearGradient><linearGradient id='v' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%239CCBFF' stop-opacity='0'/><stop offset='.5' stop-color='%23F4F8FF' stop-opacity='.22'/><stop offset='1' stop-color='%239CCBFF' stop-opacity='0'/></linearGradient></defs><circle cx='9.1' cy='4.4' r='8.8' fill='url(%23h)'/><rect x='-4.6' y='3.8' width='27.4' height='1.2' rx='.6' fill='url(%23s)' transform='rotate(-36 9.1 4.4)'/><rect x='2.1' y='3.95' width='14' height='.8' fill='url(%23r)'/><rect x='8.7' y='-2.6' width='.8' height='14' fill='url(%23v)'/><ellipse cx='9.1' cy='4.4' rx='2.4' ry='.9' fill='%23FFFFFF' fill-opacity='.85' transform='rotate(-36 9.1 4.4)'/></svg>");
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--room); color: var(--text); font-family: var(--font); font-weight: 500;
+  -webkit-font-smoothing: antialiased; font-synthesis: none; }
+
+/* ------------------------------------------------------------------ the room */
+.room { position: relative; min-height: 100%; background: var(--room); overflow: hidden; }
+
+/* ------------------------------------------------------------------ glass: cards, tiles, dialogs, widgets */
+/* The fill: the black warming to the right into a hint of the light, a faint glow of the light at the right,
+   a sheen along the top, the crystal's icy sheen at the top left, the frost, the room's light reflected. */
+.card, .tile, .dialog, .widget {
+  --o: var(--glass-opacity);
+  --r: var(--r-card);
+  --warm: color-mix(in srgb, var(--glass) 91%, var(--light-deep));
+  position: relative;
+  border-radius: var(--r);
+  isolation: isolate;
+  background:
+    var(--glint) 0 0 / calc(var(--r) * 2) calc(var(--r) * 2) no-repeat,
+    var(--reflection) 0 0 / 100% 100% no-repeat,
+    var(--grain),
+    radial-gradient(circle at 10% 8%, rgb(var(--ice-rgb) / calc(0.055 * var(--o))), transparent 55%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.059), transparent 44px),
+    radial-gradient(circle at 96% 22%, rgb(var(--light-key-rgb) / 0.03), transparent 60%),
+    linear-gradient(90deg,
+      rgb(var(--glass-rgb) / var(--o)) 0%,
+      color-mix(in srgb, color-mix(in srgb, var(--glass) 82%, var(--warm)) calc(var(--o) * 100%), transparent) 45%,
+      color-mix(in srgb, var(--warm) calc(var(--o) * 100%), transparent) 100%);
+}
+/* The rim: a hairline of glass all round, lit icy round the top left corner, brightest at the glint. */
+.card::before, .tile::before, .dialog::before, .widget::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
+  background:
+    radial-gradient(calc(var(--r) * 1.4) at calc(var(--r) * 0.41) calc(var(--r) * 0.2), rgb(246 250 255 / 0.8), rgb(220 235 255 / 0.25) 40%, transparent),
+    radial-gradient(calc(var(--r) * 2.2) at calc(var(--r) * 0.41) calc(var(--r) * 0.2), rgb(124 214 255 / 0.3), transparent),
+    radial-gradient(min(60%, calc(var(--r) * 7)) at 0 0, rgb(var(--ice-rgb) / 0.5), rgb(var(--ice-rgb) / 0.16) 35%, transparent),
+    linear-gradient(rgb(var(--ice-rgb) / 0.13), rgb(var(--ice-rgb) / 0.13));
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+          mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* The bevel: the glass's other face seen through its thickness, a fainter line inside, brighter near the light. */
+.card::after, .tile::after, .dialog::after, .widget::after {
+  content: ''; position: absolute; inset: 2.5px; border-radius: calc(var(--r) - 2.5px); padding: 0.7px; pointer-events: none; z-index: 2;
+  background:
+    radial-gradient(min(36%, calc(var(--r) * 4.2)) at 0 0, rgb(var(--ice-rgb) / 0.16), rgb(var(--ice-rgb) / 0.05) 50%, transparent),
+    linear-gradient(rgb(var(--ice-rgb) / 0.035), rgb(var(--ice-rgb) / 0.035));
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+          mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  box-shadow: inset 1.2px 1.2px 2px -0.6px rgb(var(--ice-rgb) / 0.1);
+}
+.tile.lifted { background-color: transparent;
+  box-shadow: inset 0 0 0 999px rgb(168 180 196 / 0.11); }
+.dialog { --o: 0.98; }
+.widget { --o: 0.84; --r: var(--r-widget); }
+
+/* ------------------------------------------------------------------ a glass rim on anything (buttons, rings, bars) */
+/* Not a border: light caught by the edge, brightest at the top left, almost nothing across the top middle and bottom
+   left, back, softer, at the bottom right; one colour (--rim-rgb), strengths --a0..--a6 along 135deg. */
+.rim { position: relative; }
+.rim::after, .rim::before {
+  content: ''; position: absolute; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(135deg,
+    rgb(var(--rim-rgb) / calc(var(--a0) * var(--k, 1))) 0%, rgb(var(--rim-rgb) / calc(var(--a1) * var(--k, 1))) 20%,
+    rgb(var(--rim-rgb) / calc(var(--a2) * var(--k, 1))) 35%, rgb(var(--rim-rgb) / calc(var(--a3) * var(--k, 1))) 50%,
+    rgb(var(--rim-rgb) / calc(var(--a4) * var(--k, 1))) 65%, rgb(var(--rim-rgb) / calc(var(--a5) * var(--k, 1))) 80%,
+    rgb(var(--rim-rgb) / calc(var(--a6) * var(--k, 1))) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+          mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.rim::after { inset: 0; padding: var(--rim-w, 1.2px); }
+.rim::before { inset: calc(var(--rim-w, 1.2px) * 2.3); padding: max(0.7px, calc(var(--rim-w, 1.2px) * 0.6)); --k: 0.35; }
+.rim-dark { --rim-rgb: var(--light-dark-rim-rgb); --a0: .27; --a1: .2; --a2: .06; --a3: .03; --a4: .06; --a5: .13; --a6: .15; }
+.rim-lit  { --rim-rgb: var(--light-lit-rim-rgb);  --a0: .8;  --a1: .66; --a2: .36; --a3: .28; --a4: .34; --a5: .5;  --a6: .56; }
+.rim-ring { --rim-rgb: var(--ice-rgb); --a0: .75; --a1: .55; --a2: .28; --a3: .2; --a4: .26; --a5: .42; --a6: .5; --rim-w: 1.3px; }
+.rim-bar  { --rim-rgb: var(--ice-rgb); --a0: .55; --a1: .46; --a2: .3;  --a3: .24; --a4: .28; --a5: .36; --a6: .4; }
+
+/* ------------------------------------------------------------------ buttons */
+/* Solid, with a glass rim; 12 px corners on or off; no glow under any of them. */
+.btn {
+  --fill: var(--light-dark-fill);
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 44px; padding: 0 20px; border: 0; border-radius: var(--r-control);
+  font: 700 10px/1 var(--font); letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-soft);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--fill) 93%, var(--ice)), color-mix(in srgb, var(--fill) 86%, #000));
+  cursor: pointer;
+}
+.btn { position: relative; }
+.btn.lit { --fill: var(--light-lit-fill); color: var(--light-on-lit); }
+.btn.dark:active { --fill: color-mix(in srgb, var(--light-dark-fill) 94%, #fff); }
+.btn.lit:active { --fill: color-mix(in srgb, var(--light-lit-fill) 86%, #000); }
+.btn.round { width: 44px; min-height: 44px; padding: 0; border-radius: 50%; }
+.btn .icon { width: 19px; height: 19px; }
+
+/* The one light button: the floating Refresh pill over the tab bar. */
+.pill {
+  display: inline-flex; align-items: center; gap: 10px; padding: 13px 20px 13px 24px; border: 0; border-radius: 999px;
+  background: var(--light-pill); color: var(--ink); font: 700 10px/1 var(--font); letter-spacing: 0.16em; text-transform: uppercase;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.55), 0 2px 4px rgb(0 0 0 / 0.4); cursor: pointer;
+}
+.pill .icon { width: 19px; height: 19px; }
+/* A small dark pill in a row (ALLOW). */
+.pill.allow { padding: 8px 16px; background: var(--allow); color: var(--on); font-size: 8.8px; box-shadow: inset 0 0 0 0.8px rgb(var(--ice-rgb) / 0.12); }
+.pill.allow:active { background: var(--allow-pressed); }
+
+/* An icon disc: dark glass, a faint icy line round it (the face, the widget tiles' icons, swap, the calendar's +). */
+.disc {
+  display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; flex: none;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--disc) 93%, var(--ice)), color-mix(in srgb, var(--disc) 86%, #000));
+  box-shadow: inset 0 0 0 0.8px rgb(var(--ice-rgb) / 0.12);
+}
+.disc .icon { width: 22px; height: 22px; color: var(--text); }
+
+/* ------------------------------------------------------------------ the face */
+.face-disc { position: relative; width: 50px; height: 50px; flex: none; }
+.face-disc .disc { width: 100%; height: 100%; }
+.face-disc .face { position: absolute; inset: 0; }
+.face-disc .rim { position: absolute; inset: 0; border-radius: 50%; }
+
+/* ------------------------------------------------------------------ text */
+.title { font: 700 18.5px/1.15 var(--font); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text); margin: 0; }
+.sub { font: 500 10.4px/1.3 var(--font); color: var(--muted); margin: 1px 0 0; }
+.section { font: 700 8.8px/1 var(--font); letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); padding: 30px 0 12px 4px; margin: 0; }
+.hint { font: 500 9.6px/1.55 var(--font); color: var(--dim); padding: 10px 4px 0; margin: 0; }
+.label { font: 700 8.5px/1 var(--font); letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
+.chrome {
+  font-weight: 500; line-height: 1; color: #fff;
+  background: linear-gradient(180deg, #FFFFFF 18%, #E6EAF0 48%, #A3ACB8 88%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+.icon { display: inline-block; flex: none; line-height: 0; }
+.icon svg { width: 100%; height: 100%; display: block; }
+
+/* ------------------------------------------------------------------ a page */
+.page { position: relative; padding: calc(var(--inset-top) + 18px) var(--page) calc(var(--tabbar) + var(--inset-bottom) + 92px); }
+.head { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+.page-shade { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--inset-top) + 20px); pointer-events: none; z-index: 5;
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.94), rgb(0 0 0 / 0.6) 60%, transparent); }
+.page-fade { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--tabbar) + var(--inset-bottom) + 96px); pointer-events: none; z-index: 5;
+  background: linear-gradient(180deg, transparent, rgb(0 0 0 / 0.55) 50%, rgb(0 0 0 / 0.8)); }
+.float-pill { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabbar) + var(--inset-bottom) + 16px); z-index: 7; }
+
+/* ------------------------------------------------------------------ lists */
+.list { padding: 4px 0; }
+.row { position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 16px 14px 18px; }
+.row + .row::before { content: ''; position: absolute; top: 0; left: 18px; right: 18px; height: 0.7px; background: rgb(var(--ice-rgb) / 0.07); }
+.row .icon { width: 22px; height: 22px; color: var(--text-soft); }
+.row .icon.attention { color: var(--amber); }
+.row .flag { width: 32px; height: 32px; border-radius: 50%; flex: none; overflow: hidden; }
+.row .words { flex: 1; min-width: 0; }
+.row .name { font: 500 12.3px/1.25 var(--font); color: var(--text); }
+.row .detail { font: 500 9.6px/1.45 var(--font); color: var(--muted); margin-top: 2px; }
+.row .value { font: 500 10.8px/1 var(--font); color: var(--text-soft); padding: 0 6px 0 8px; white-space: nowrap; }
+.row .chev { width: 18px; height: 18px; color: var(--off); }
+.row .check { width: 20px; height: 20px; color: var(--green); }
+.row .dot { width: 8px; height: 8px; margin: 0 2px 0 7px; border-radius: 50%; background: var(--green); flex: none; }
+.row .dot.attention { background: var(--amber); }
+
+/* ------------------------------------------------------------------ tiles */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+.tile { display: flex; flex-direction: column; min-height: 150px; padding: 18px 18px 16px; }
+.tile.wide { grid-column: span 2; min-height: 128px; }
+.tile .city { font: 500 13.1px/1.2 var(--font); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .when { margin-top: auto; font: 500 9.6px/1.3 var(--font); color: var(--muted); }
+.tile .time { font-size: 29.2px; margin-top: 4px; }
+.tile .top { display: flex; align-items: flex-start; justify-content: space-between; }
+.tile .plus { width: 20px; height: 20px; color: var(--off); }
+.tile .tname { margin-top: auto; font: 500 12.3px/1.2 var(--font); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text); }
+.tile .tdetail { font: 500 9.6px/1.3 var(--font); color: var(--muted); margin-top: 3px; }
+
+/* ------------------------------------------------------------------ the segmented control */
+/* A recessed track, the options side by side, the chosen one white on a raised pill that slides to it (240 ms). */
+.seg { --n: 2; --at: 0; position: relative; display: flex; padding: 4px; border-radius: var(--r-track); background: var(--track);
+  box-shadow: inset 0 0 0 0.8px rgb(var(--ice-rgb) / 0.05); }
+.seg-pill { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--n)); border-radius: 11.6px;
+  transform: translateX(calc(var(--at) * 100%)); transition: transform 240ms var(--ease-decel);
+  background: linear-gradient(180deg, var(--pill-top), var(--pill-bottom)); box-shadow: 0 1.5px 4px rgb(0 0 0 / 0.4); }
+.seg-pill::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
+  background: linear-gradient(180deg, rgb(var(--ice-rgb) / 0.2), rgb(var(--ice-rgb) / 0.05) 20%, transparent 50%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+          mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.seg button { position: relative; z-index: 1; flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 42px; padding: 0 4px; border: 0; background: none; color: var(--off); cursor: pointer;
+  font: 700 9.6px/1 var(--font); letter-spacing: 0.14em; text-transform: uppercase; transition: color 240ms var(--ease-decel); }
+.seg button[aria-pressed='true'] { color: var(--on); }
+.seg button .icon { width: 19px; height: 19px; }
+.seg button img { width: 18px; height: 18px; border-radius: 50%; margin-right: -1px; }
+
+/* ------------------------------------------------------------------ inputs */
+.well { display: block; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--r-control); outline: none;
+  font: 500 12.3px/1.4 var(--font); color: var(--text);
+  background: linear-gradient(135deg, #111520, #080A10); box-shadow: inset 0 0 0 1px rgb(var(--ice-rgb) / 0.16); }
+.well::placeholder { color: var(--dim); }
+.well:focus, .well.active { background: linear-gradient(135deg, rgb(var(--light-key-rgb) / 0.18), rgb(var(--light-key-rgb) / 0.1));
+  box-shadow: inset 0 0 0 1px rgb(var(--light-key-rgb) / 0.6); }
+.well::selection { background: rgb(var(--light-key-rgb) / 0.33); }
+
+/* ------------------------------------------------------------------ the tab bar */
+/* Frosted glass across the bottom: the page blurs through it under a dark tint, a hairline along its top. */
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; align-items: center;
+  height: calc(var(--tabbar) + var(--inset-bottom)); padding: 10px 0 calc(10px + var(--inset-bottom));
+  -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.05), transparent 60%), rgb(20 23 30 / 0.74);
+  box-shadow: inset 0 0.8px 0 rgb(var(--ice-rgb) / 0.11); }
+.tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 2px 0; border: 0; background: none;
+  color: var(--off); cursor: pointer; font: 700 8.5px/1 var(--font); letter-spacing: 0.12em; text-transform: uppercase; }
+.tabbar button .icon { width: 26px; height: 26px; }
+.tabbar button[aria-selected='true'] { color: var(--on); }
+
+/* ------------------------------------------------------------------ dialogs */
+.dim { position: absolute; inset: 0; background: rgb(0 0 0 / 0.6); }
+.dialog { padding: 18px 16px 10px; }
+.dialog .dtitle { font: 700 12.3px/1 var(--font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text); padding: 0 0 12px 4px; }
+
+/* ------------------------------------------------------------------ motion */
+.page-in { animation: nova-page-in 200ms var(--ease-inout) both; }
+@keyframes nova-page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .seg-pill, .seg button { transition: none; }
+  .page-in { animation: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .card, .tile, .dialog, .widget { --o: 1; }
+  .tabbar { -webkit-backdrop-filter: none; backdrop-filter: none; background: #14171E; }
+}

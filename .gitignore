@@ -1,0 +1,4 @@
+node_modules/
+.DS_Store
+# Futura 100 is a commercial typeface: keep licensed copies here, out of version control
+fonts/futura100-*

@@ -1,0 +1,259 @@
+/*
+ * The trip planner on Nova (vendor/nova/tokens/nova.css, untouched): the phone page at its real size, on the web.
+ * Everything here uses Nova's tokens; nothing adds a colour of its own except the waffle's lamps, which are steps of
+ * the one light.
+ */
+
+/* Futura 100 if it's installed on the device (under its own name, so nova.css never asks for files that aren't
+   shipped); otherwise Jost, Nova's own fallback, served from fonts/ */
+@font-face { font-family: 'Futura 100 Installed'; font-weight: 500; font-style: normal; src: local('Futura 100 Text Medium'), local('Futura100-TextMedium'); }
+@font-face { font-family: 'Futura 100 Installed'; font-weight: 700; font-style: normal; src: local('Futura 100 Bold'), local('Futura100-Bold'); }
+@font-face { font-family: 'Jost'; font-weight: 500; font-style: normal; font-display: swap; src: url('../fonts/jost-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Jost'; font-weight: 700; font-style: normal; font-display: swap; src: url('../fonts/jost-latin-700-normal.woff2') format('woff2'); }
+
+:root {
+  --inset-top: max(8px, env(safe-area-inset-top));
+  --inset-bottom: max(8px, env(safe-area-inset-bottom));
+  --col: 440px;
+  --font: 'Futura 100 Installed', 'Jost', 'Futura', 'Century Gothic', system-ui, sans-serif;
+  /* the waffle's lamps: Nova's ice light, light to deep (js/data.js LAMPS) */
+  --lamp-0: #DCF2FF; --lamp-1: #A8D7FF; --lamp-2: #79BBF3; --lamp-3: #4A9FE3; --lamp-4: #1183CD; --lamp-5: #0068AD;
+}
+
+html { background: var(--room); }
+body { min-height: 100vh; min-height: 100dvh; overflow-x: hidden; }
+button, input { font-family: var(--font); }
+button { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 1.5px solid rgb(var(--light-key-rgb) / 0.8); outline-offset: 2px; border-radius: 10px; }
+.room { overflow: visible; }
+
+/* ------------------------------------------------------------------ the frame: one column, two on a wide screen */
+.shell { position: relative; max-width: var(--col); margin: 0 auto; }
+.col.side { display: none; }
+.page { padding: calc(var(--inset-top) + 18px) var(--page) calc(var(--tabbar) + var(--inset-bottom) + 96px); }
+.page-shade { position: fixed; height: calc(var(--inset-top) + 14px); }
+.page-fade { position: fixed; height: calc(var(--tabbar) + var(--inset-bottom) + 60px); }
+.tabbar { position: fixed; max-width: 100%; }
+.tabbar button { position: relative; }
+.float-pill { position: fixed; }
+
+/* bigger screens: the same page, enlarged as a phone would show it, then the summary beside the plan */
+@media (min-width: 720px) {
+  .shell, .tabbar, .page-shade, .page-fade, #pill-slot, .layer { zoom: 1.18; }
+}
+@media (min-width: 1180px) {
+  .shell { display: grid; grid-template-columns: var(--col) var(--col); gap: 34px; max-width: calc(var(--col) * 2 + 34px); }
+  .col.side { display: block; position: sticky; top: 0; align-self: start; max-height: calc(100vh / 1.18); overflow-y: auto; scrollbar-width: none; }
+  .col.side::-webkit-scrollbar { display: none; }
+  .tabbar .tab-summary { display: none; }
+  .side .waffle { max-width: 300px; margin-inline: auto; }
+}
+
+/* ------------------------------------------------------------------ the head */
+.head-words { all: unset; cursor: pointer; display: block; min-width: 0; flex: 1; border-radius: 10px; }
+.head-words .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.head-words .sub .icon { width: 11px; height: 11px; vertical-align: -1px; margin-left: 4px; color: var(--off); }
+.side .page { padding-top: calc(var(--inset-top) + 18px); }
+
+/* ------------------------------------------------------------------ small text parts */
+.unit { font: 700 10px/1 var(--font); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lbl { font: 700 8.8px/1 var(--font); letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+.num-tab { font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------------------------------ the total */
+.hero { padding: 18px 18px 16px; }
+.hero-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+.hero-top .seg { width: 168px; flex: none; }
+.hero-fig { display: flex; align-items: baseline; gap: 8px; margin-top: 12px; min-width: 0; }
+.hero-fig .big { font-size: 38px; letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 3px; }
+.hero-meta { font: 500 9.6px/1.45 var(--font); color: var(--muted); margin-top: 6px; }
+.hero-meta b { font-weight: 500; color: var(--text-soft); }
+
+/* small segmented controls inside cards: the same track and pill, a little shorter */
+.seg.sm { padding: 3px; border-radius: 12px; }
+.seg.sm .seg-pill { top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--n)); border-radius: 9.6px; }
+.seg.sm button { min-height: 34px; font-size: 9px; gap: 6px; }
+.seg.sm button img, .seg button .flag { width: 16px; height: 16px; }
+.seg button .icon { width: 17px; height: 17px; }
+
+/* ------------------------------------------------------------------ people, days, currency */
+.facts { display: grid; grid-template-columns: 1fr 1fr 1fr; margin-top: var(--gap); padding: 14px 0 12px; }
+.fact { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 8px; min-width: 0;
+  background: none; border: 0; color: inherit; font: inherit; text-align: center; }
+.fact + .fact::before { content: ''; position: absolute; left: 0; top: 4px; bottom: 4px; width: 0.7px; background: rgb(var(--ice-rgb) / 0.07); }
+.fact .lbl { font-size: 8.5px; letter-spacing: 0.22em; }
+.fact-val { display: flex; align-items: center; gap: 7px; font: 500 24px/1.1 var(--font); color: var(--text); white-space: nowrap; }
+.fact-val.chrome { padding-bottom: 2px; }
+.fact-val .flag { --s: 20px; }
+.fact-note { font: 500 9.2px/1.3 var(--font); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.steps { display: flex; gap: 8px; }
+.btn.step { width: 38px; min-height: 38px; height: 38px; color: var(--text-soft); touch-action: manipulation; }
+.btn.step .icon { width: 17px; height: 17px; }
+.btn.step:disabled { opacity: 0.4; cursor: default; }
+button.fact { cursor: pointer; border-radius: 14px; }
+button.fact .fact-val .chev { width: 14px; height: 14px; color: var(--off); }
+
+/* ------------------------------------------------------------------ a section of the plan */
+.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 30px 4px 12px; }
+.sec-head .section { padding: 0; }
+.sec-head .share { font: 700 8.8px/1 var(--font); letter-spacing: 0.2em; color: var(--dim); }
+.sec-card { padding: 12px 0 0; }
+.pay { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 12px; }
+.pay.one { grid-template-columns: 1fr; }
+.chooser { padding: 8px 12px 0; }
+.sec-card .list { padding: 4px 0 0; }
+
+/* rows that open something are buttons that look like rows */
+button.row { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+button.row:active, button.row.on { background: rgb(var(--ice-rgb) / 0.035); }
+.row .value { font-variant-numeric: tabular-nums; }
+.row .value.zero { color: var(--dim); }
+.row .value.est::before { content: '~'; margin-right: 1px; color: var(--muted); }
+.row .lead { width: 22px; height: 22px; color: var(--text-soft); }
+.row.add .name { color: var(--muted); }
+.row.add .plus { width: 18px; height: 18px; color: var(--off); }
+.row .flag { --s: 32px; }
+
+/* the subtotal: on the track's darker glass inside the card, like the converter's results */
+.subtotal { display: flex; align-items: center; gap: 8px; margin: 6px 8px 8px; padding: 12px 14px; border-radius: 14px;
+  background: var(--track); box-shadow: inset 0 0 0 1px rgb(var(--ice-rgb) / 0.05); }
+.st-words { flex: 1; min-width: 0; }
+.st-note { display: block; font: 500 9.2px/1.35 var(--font); color: var(--dim); margin-top: 5px; }
+.st-fig { font-size: 18.5px; white-space: nowrap; padding-bottom: 2px; }
+.subtotal .unit { width: 30px; padding-top: 3px; }
+
+/* ------------------------------------------------------------------ round flags (Worldly's, or a disc with letters) */
+.flag { --s: 32px; position: relative; display: inline-grid; place-items: center; width: var(--s); height: var(--s); flex: none;
+  border-radius: 50%; overflow: hidden; background: var(--disc); box-shadow: inset 0 0 0 0.8px rgb(var(--ice-rgb) / 0.12); }
+.flag b { font: 700 calc(var(--s) * 0.32)/1 var(--font); letter-spacing: 0.04em; color: var(--text-soft); }
+.flag img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; margin: 0; }
+
+/* ------------------------------------------------------------------ the waffle: a wall of lamps in the one light */
+.sum-card { padding: 18px; }
+.sum-top { display: flex; align-items: baseline; gap: 8px; margin-bottom: 16px; }
+.sum-top .lbl { flex: 1; }
+.sum-top .chrome { font-size: 23px; padding-bottom: 2px; }
+.waffle { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3.5px; aspect-ratio: 1; touch-action: manipulation; }
+.lamp { position: relative; border: 0; padding: 0; border-radius: 3.5px; background: rgb(var(--ice-rgb) / 0.045); cursor: pointer;
+  transition: opacity 200ms var(--ease-decel), filter 200ms var(--ease-decel); }
+/* a lit lamp: its body in its shade of the light, a faint hot core, a small bloom that stays inside the 3.5 px gap */
+.lamp[data-c] { background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / 0.14), transparent 58%), var(--c);
+  box-shadow: 0 0 4px -1px color-mix(in srgb, var(--c) 40%, transparent); }
+.waffle.isolate .lamp[data-c]:not(.lit) { opacity: 0.13; box-shadow: none; }
+.waffle.isolate .lamp.lit { filter: brightness(1.08); }
+.readout { display: flex; align-items: baseline; gap: 8px; min-height: 30px; margin-top: 14px; padding: 0 2px; }
+.readout .name { flex: 1; font: 500 12.3px/1.25 var(--font); color: var(--text); }
+.readout .name.hint-text { color: var(--dim); font-size: 9.6px; }
+.readout .value { font: 500 10.8px/1 var(--font); color: var(--text-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.swatch { width: 14px; height: 14px; flex: none; border-radius: 3.5px; margin: 0 4px;
+  background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / 0.14), transparent 58%), var(--c); }
+.swatch.empty { background: rgb(var(--ice-rgb) / 0.08); }
+.legend .row[aria-pressed='true'] { background: rgb(var(--ice-rgb) / 0.04); }
+
+/* the mini waffle on a trip's tile */
+.mini { display: grid; grid-template-columns: repeat(10, 1fr); gap: 1.6px; width: 66px; height: 66px; flex: none; }
+.mini i { border-radius: 1.4px; background: rgb(var(--ice-rgb) / 0.06); }
+.mini i[style] { background: var(--c); }
+
+/* ------------------------------------------------------------------ stat tiles */
+.tiles.stats .tile { min-height: 112px; }
+.tile .stat { margin-top: auto; display: flex; align-items: baseline; gap: 6px; }
+.tile .stat .chrome { font-size: 23px; padding-bottom: 2px; white-space: nowrap; }
+.tile .tname { margin-top: 0; }
+
+/* ------------------------------------------------------------------ trips */
+.trip-list { display: grid; gap: var(--gap); }
+.trip-tile { display: flex; flex-direction: row; gap: 14px; align-items: stretch; min-height: 0; padding: 16px 16px 16px 18px; }
+.trip-open { all: unset; cursor: pointer; flex: 1; min-width: 0; display: flex; flex-direction: column; border-radius: 12px; }
+.trip-open .city { display: flex; align-items: center; gap: 8px; }
+.trip-open .city .check { width: 16px; height: 16px; color: var(--green); flex: none; }
+.trip-open .tdetail { margin-top: 3px; }
+.trip-open .stat { margin-top: 14px; display: flex; align-items: baseline; gap: 6px; }
+.trip-open .stat .chrome { font-size: 23px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 2px; }
+.trip-side { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.trip-actions { display: flex; gap: 8px; }
+.btn.round.sm { width: 34px; min-height: 34px; height: 34px; color: var(--text-soft); }
+.btn.round.sm .icon { width: 16px; height: 16px; }
+.tile.lifted { box-shadow: inset 0 0 0 999px rgb(168 180 196 / 0.07); }
+
+/* ------------------------------------------------------------------ rates page wells */
+.row .well.inline { width: 96px; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.row .suffix { font: 500 9.6px/1 var(--font); color: var(--muted); margin-left: -6px; min-width: 10px; }
+.row .dot.off { background: var(--dim); }
+
+/* ------------------------------------------------------------------ dialogs */
+.layer { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-start; justify-content: center;
+  padding: max(6vh, calc(var(--inset-top) + 12px)) 0 24px; overflow-y: auto; }
+.layer[hidden] { display: none; }
+.layer .dim { position: fixed; inset: 0; animation: fade-in 180ms var(--ease-decel) both; }
+.layer .dialog { width: min(92vw, 410px); padding: 18px 16px 16px; animation: lift-in 200ms var(--ease-decel) both; outline: none; }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes lift-in { from { opacity: 0; transform: translateY(8px); } }
+.dhead { gap: 12px; margin: 0 0 14px 2px; }
+.dhead .face-disc { width: 40px; height: 40px; }
+.dhead .title { font-size: 13.8px; letter-spacing: 0.12em; }
+.dhead .sub { font-size: 9.2px; }
+.dwords { min-width: 0; }
+.field { margin-top: 14px; }
+.field > .lbl { display: block; padding: 0 0 9px 4px; font-size: 8.5px; letter-spacing: 0.22em; }
+.field .seg + .seg { margin-top: 8px; }
+.money { display: flex; align-items: center; gap: 0; padding: 0 14px 0 12px; }
+.money .flag { --s: 24px; }
+.money .code { font: 700 10.5px/1 var(--font); letter-spacing: 0.08em; padding: 0 8px 0 9px; color: var(--text); }
+.money input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--text); text-align: right;
+  font: 500 20px/1.3 var(--font); padding: 10px 0; font-variant-numeric: tabular-nums; }
+.money input::placeholder { color: var(--dim); }
+.money input::selection { background: rgb(var(--light-key-rgb) / 0.33); }
+.money:focus-within { background: linear-gradient(135deg, rgb(var(--light-key-rgb) / 0.18), rgb(var(--light-key-rgb) / 0.1));
+  box-shadow: inset 0 0 0 1px rgb(var(--light-key-rgb) / 0.6); }
+.money .pct { font: 700 10.5px/1 var(--font); color: var(--muted); padding-left: 6px; }
+.well.text { font-size: 13.8px; padding: 12px 14px; }
+.pick { display: flex; align-items: center; gap: 12px; padding: 11px 12px 11px 14px; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pick .lead { width: 22px; height: 22px; flex: none; color: var(--text-soft); }
+.pick .words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pick .name { font: 500 12.3px/1.25 var(--font); color: var(--text); }
+.pick .detail { font: 500 9.6px/1.45 var(--font); color: var(--muted); }
+.pick .chev { width: 16px; height: 16px; flex: none; color: var(--off); }
+.stepper { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 4px 4px 14px; }
+.stepper .words { flex: 1; min-width: 0; }
+.stepper .name { font: 500 12.3px/1.25 var(--font); color: var(--text); }
+.stepper .detail { font: 500 9.6px/1.45 var(--font); color: var(--muted); }
+.stepper .count { min-width: 30px; text-align: center; font: 500 18px/1 var(--font); color: var(--text); font-variant-numeric: tabular-nums; }
+.result { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 12px 16px; border-radius: 16px;
+  background: var(--track); box-shadow: inset 0 0 0 1px rgb(var(--ice-rgb) / 0.05); }
+.result .math { flex: 1; min-width: 0; font: 500 9.6px/1.45 var(--font); color: var(--muted); }
+.result .chrome { font-size: 18.5px; white-space: nowrap; padding-bottom: 2px; }
+.estimates { margin-top: 12px; padding: 2px 0; border-radius: 16px; background: var(--track); box-shadow: inset 0 0 0 1px rgb(var(--ice-rgb) / 0.05); }
+.estimates .row { padding: 10px 14px; }
+.estimates .row + .row::before { left: 14px; right: 14px; }
+.estimates .name { font-size: 11px; }
+.dnote { font: 500 9.2px/1.45 var(--font); color: var(--dim); padding: 10px 4px 0; margin: 0; }
+.actions { display: flex; gap: 10px; margin-top: 18px; }
+.actions .btn { flex: 1; }
+.actions .btn.round { flex: none; }
+.btn .icon { width: 17px; height: 17px; }
+.search { margin-bottom: 6px; }
+.picker { max-height: min(52vh, 420px); overflow-y: auto; margin: 0 -16px; padding: 0 0 4px; scrollbar-width: thin; }
+.picker .row { padding-top: 11px; padding-bottom: 11px; }
+.picker .row .flag { --s: 28px; }
+.picker .row .check { width: 18px; height: 18px; color: var(--green); }
+.picker .empty { font: 500 9.6px/1.5 var(--font); color: var(--dim); padding: 14px 22px; }
+.dlg-text { font: 500 10.8px/1.5 var(--font); color: var(--text-soft); margin: 0 4px; }
+
+/* ------------------------------------------------------------------ the pill and the tab bar */
+#pill-slot .pill { z-index: 7; }
+.pill .icon { width: 17px; height: 17px; }
+.pill.working .icon { animation: turn 900ms linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+.tabbar { padding-left: max(0px, env(safe-area-inset-left)); padding-right: max(0px, env(safe-area-inset-right)); }
+.tabbar-inner { display: flex; width: 100%; max-width: 560px; margin: 0 auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lamp, .layer .dim, .layer .dialog { transition: none; animation: none; }
+  .pill.working .icon { animation: none; }
+}
+@media print {
+  .tabbar, #pill-slot, .page-fade, .page-shade, .steps, .pay, .chooser, .row.add { display: none !important; }
+  .page { padding-bottom: 20px; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
