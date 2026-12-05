@@ -54,6 +54,10 @@ jobs:
         run: |
           STORE_PASS=$(printf '%s' "$STORE_PASS" | tr -d '[:space:]'); export STORE_PASS
           KEY_ALIAS=$(printf '%s' "${KEY_ALIAS:-tripplanner}" | tr -d '[:space:]')
+          if [ -z "$STORE_PASS" ]; then
+            echo "::error::SIGNING_KEYSTORE_PASSWORD reached this build empty, so it isn't a repository secret by that exact name. Add it in Settings > Secrets and variables > Actions, on the Secrets tab, with New repository secret (not under Variables, Environments, Codespaces or Dependabot), using the password in trip-planner-signing.txt. The keystore itself arrived intact."
+            exit 1
+          fi
           if ! keytool -list -keystore "$SIGNING_KEYSTORE_FILE" -storepass:env STORE_PASS > /dev/null 2>&1; then
             echo "::error::The keystore won't open. Either SIGNING_KEYSTORE_PASSWORD isn't its password, or SIGNING_KEYSTORE_BASE64 isn't the whole of SIGNING_KEYSTORE_BASE64.txt. Paste both again (Settings > Secrets and variables > Actions > the secret > Update)."
             exit 1

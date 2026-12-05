@@ -51,14 +51,17 @@ python3 tools/make_icon.py android/app/src/main/res assets preview.png   # needs
 ### Signing, so updates install over each other
 
 Android only installs an update that is signed with the same key as the version already on the phone. Builds are
-signed with one fixed key, kept in four repository secrets (Settings → Secrets and variables → Actions):
+signed with one fixed key, kept in repository secrets (Settings → Secrets and variables → Actions → the **Secrets**
+tab → New repository secret; Variables, Environments, Codespaces and Dependabot secrets don't reach the build):
 
-| Secret                      | Holds                                              |
-|-----------------------------|----------------------------------------------------|
-| `SIGNING_KEYSTORE_BASE64`   | the keystore file, base64-encoded (`base64 -w0`)   |
-| `SIGNING_KEYSTORE_PASSWORD` | the keystore's password                            |
-| `SIGNING_KEY_ALIAS`         | the key's alias (`tripplanner`)                    |
-| `SIGNING_KEY_PASSWORD`      | the key's password (the same as the keystore's)    |
+| Secret                      | Holds                                                          |
+|-----------------------------|----------------------------------------------------------------|
+| `SIGNING_KEYSTORE_BASE64`   | the keystore file, base64-encoded (`base64 -w0`)               |
+| `SIGNING_KEYSTORE_PASSWORD` | the keystore's password                                        |
+| `SIGNING_KEY_ALIAS`         | optional: the key's alias, `tripplanner` when not set          |
+| `SIGNING_KEY_PASSWORD`      | optional: the key's password, the keystore's when not set      |
+
+Before building, the workflow checks that the keystore opens and names the secret to fix if it doesn't.
 
 Without them, builds are signed with a throwaway key, can't install over an existing copy, and aren't published to
 the `latest` release. Keep your own copy of the keystore and its password: GitHub never shows a secret again, and
