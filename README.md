@@ -51,15 +51,18 @@ python3 tools/make_icon.py android/app/src/main/res assets preview.png   # needs
 ### Signing, so updates install over each other
 
 Android only installs an update that is signed with the same key as the version already on the phone. Builds are
-signed with one fixed key, kept in repository secrets (Settings → Secrets and variables → Actions → the **Secrets**
-tab → New repository secret; Variables, Environments, Codespaces and Dependabot secrets don't reach the build):
+signed with one fixed key, kept in two repository secrets (Settings → Secrets and variables → Actions → the
+**Secrets** tab → New repository secret; Variables, Environments, Codespaces and Dependabot secrets don't reach the
+build):
 
-| Secret                      | Holds                                                          |
-|-----------------------------|----------------------------------------------------------------|
-| `SIGNING_KEYSTORE_BASE64`   | the keystore file, base64-encoded (`base64 -w0`)               |
-| `SIGNING_KEYSTORE_PASSWORD` | the keystore's password                                        |
-| `SIGNING_KEY_ALIAS`         | optional: the key's alias, `tripplanner` when not set          |
-| `SIGNING_KEY_PASSWORD`      | optional: the key's password, the keystore's when not set      |
+| Secret                      | Holds                                              |
+|-----------------------------|----------------------------------------------------|
+| `SIGNING_KEYSTORE_BASE64`   | the keystore file, base64-encoded (`base64 -w0`)   |
+| `SIGNING_KEYSTORE_PASSWORD` | the password that unlocks it                       |
+
+The key inside is called `tripplanner` and shares the keystore's password, so neither needs a secret of its own. The
+password is kept as a secret, not in the workflow, because this repository is public: with the password public,
+anyone who came across a copy of the keystore file could sign updates as you.
 
 Before building, the workflow checks that the keystore opens and names the secret to fix if it doesn't.
 

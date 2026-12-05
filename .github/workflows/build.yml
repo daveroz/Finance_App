@@ -29,8 +29,9 @@ jobs:
           java-version: 17
           cache: gradle
 
-      # The repository secret SIGNING_KEYSTORE_BASE64 holds the signing key (see README.md).
-      # Without it the APK is signed with a throwaway key, so it can't install over an existing one.
+      # Two repository secrets sign the APK: SIGNING_KEYSTORE_BASE64 (the key) and SIGNING_KEYSTORE_PASSWORD (what
+      # unlocks it). See README.md. Without them the APK is signed with a throwaway key, so it can't install over an
+      # existing one.
       - name: Signing key
         env:
           KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
@@ -50,10 +51,8 @@ jobs:
         if: env.SIGNED_WITH_FIXED_KEY == 'true'
         env:
           STORE_PASS: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
         run: |
           STORE_PASS=$(printf '%s' "$STORE_PASS" | tr -d '[:space:]'); export STORE_PASS
-          KEY_ALIAS=$(printf '%s' "${KEY_ALIAS:-tripplanner}" | tr -d '[:space:]')
           if [ -z "$STORE_PASS" ]; then
             echo "::error::SIGNING_KEYSTORE_PASSWORD reached this build empty, so it isn't a repository secret by that exact name. Add it in Settings > Secrets and variables > Actions, on the Secrets tab, with New repository secret (not under Variables, Environments, Codespaces or Dependabot), using the password in trip-planner-signing.txt. The keystore itself arrived intact."
             exit 1
@@ -62,8 +61,8 @@ jobs:
             echo "::error::The keystore won't open. Either SIGNING_KEYSTORE_PASSWORD isn't its password, or SIGNING_KEYSTORE_BASE64 isn't the whole of SIGNING_KEYSTORE_BASE64.txt. Paste both again (Settings > Secrets and variables > Actions > the secret > Update)."
             exit 1
           fi
-          if ! keytool -list -keystore "$SIGNING_KEYSTORE_FILE" -storepass:env STORE_PASS -alias "$KEY_ALIAS" > /dev/null 2>&1; then
-            echo "::error::The keystore opens, but has no key called \"$KEY_ALIAS\". Set SIGNING_KEY_ALIAS to tripplanner."
+          if ! keytool -list -keystore "$SIGNING_KEYSTORE_FILE" -storepass:env STORE_PASS -alias tripplanner > /dev/null 2>&1; then
+            echo "::error::The keystore opens, but it isn't the trip planner's: it has no key called tripplanner. Paste SIGNING_KEYSTORE_BASE64.txt into SIGNING_KEYSTORE_BASE64 again."
             exit 1
           fi
           echo "The signing key opens."
@@ -72,8 +71,6 @@ jobs:
         working-directory: android
         env:
           SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease

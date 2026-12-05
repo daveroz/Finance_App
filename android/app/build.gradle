@@ -50,8 +50,8 @@ android {
             fixed {
                 storeFile file(keystore)
                 storePassword secret('SIGNING_KEYSTORE_PASSWORD')
-                keyAlias secret('SIGNING_KEY_ALIAS') ?: 'tripplanner'
-                keyPassword secret('SIGNING_KEY_PASSWORD') ?: secret('SIGNING_KEYSTORE_PASSWORD')
+                keyAlias 'tripplanner'                             // the key's name in the keystore, not a secret
+                keyPassword secret('SIGNING_KEYSTORE_PASSWORD')    // the key shares the keystore's password
             }
         }
     }
