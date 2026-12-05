@@ -28,6 +28,7 @@
     moon: { body: ['M19.5 14.6A8 8 0 1 1 9.4 4.5A6.3 6.3 0 0 0 19.5 14.6Z'] },
     download: { lines: ['M12 4V15M7.5 10.5L12 15L16.5 10.5', 'M5 19.5H19'] },
     upload: { lines: ['M12 15V4M7.5 8.5L12 4L16.5 8.5', 'M5 19.5H19'] },
+    info: { body: [circle(12, 12, 8.5)], inner: ['M12 11V16', 'M12 7.9V8'] },
   });
   root.NovaIcons.NAMES = Object.keys(root.NovaIcons.ICONS);
 })(typeof window !== 'undefined' ? window : globalThis);

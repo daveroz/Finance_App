@@ -4,7 +4,7 @@
  *
  *   Plan     the total, people, days and currency; the six sections, each paid in pesos or the trip's currency,
  *            by card or in cash, with its subtotal
- *   Summary  where the money goes, as a waffle of lamps in the one light; per person, per day; how you'll pay
+ *   Summary  where the money goes, as a waffle of lamps, one colour a category; per person, per day; how you'll pay
  *   Trips    every saved trip, with its own small waffle; new, duplicate, delete, back up
  *   Rates    home currency, the trip's rate (live or your own), your bank's card fee, the cash spread, and where
  *            the rates come from
@@ -88,6 +88,25 @@
   const airlineName = (sec) => M.airlineOf(sec).name;
 
   // ---------------------------------------------------------------- the plan
+  /** The saved trips side by side at the top of the plan and the summary: one tap switches, + starts a new one. */
+  function tripBar() {
+    const cur = S.active.id;
+    const chips = S.trips.map((x) => `<button class="chip${x.id === cur ? ' on' : ''}" data-act="switch-trip" data-id="${esc(x.id)}" data-key="chip-${esc(x.id)}" aria-pressed="${x.id === cur}">${esc(x.name.trim() || 'New trip')}</button>`).join('');
+    return `<div class="trip-bar" data-key="trip-bar">
+        <nav class="strip" aria-label="Your trips">${chips}</nav>
+        <button class="btn dark round sm rim rim-dark" data-act="new-trip" aria-label="New trip">${icon('plus', { w: 1.8 })}</button>
+      </div>`;
+  }
+
+  /** Brings the open trip's chip into view, in the middle of the strip where it can. */
+  function centreChip(smooth) {
+    document.querySelectorAll('.strip').forEach((strip) => {
+      const on = strip.querySelector('.chip.on');
+      if (!on || strip.scrollWidth <= strip.clientWidth) return;
+      strip.scrollTo({ left: on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'auto' });
+    });
+  }
+
   function renderPlan(t) {
     const h = home(), disp = dispCur(t), k = r.rate(h, disp);
     const tripRate = r.rate(t.currency, h);
@@ -100,6 +119,7 @@
           <p class="sub">${plural(t.days, 'day')}, ${plural(r.nights, 'night')} · ${plural(t.people, 'person', 'people')} · saved${icon('pencil')}</p>
         </button>
       </div>
+      ${tripBar()}
       <div class="card hero">
         <div class="hero-top">
           <span class="lbl">Trip total</span>
@@ -173,7 +193,9 @@
           ${chooser}
           <div class="list">${rows.join('')}</div>
           <div class="subtotal">
-            <div class="st-words"><span class="lbl">Subtotal</span><span class="st-note">${note}</span></div>
+            <div class="st-words"><span class="lbl">Subtotal</span>${s.foreign && isFinite(s.home)
+              ? `<button class="st-note st-explain" data-act="open" data-dlg="fees" data-pay="${sec.pay}" aria-label="${note}. What is the ${feeName}?">${note}${icon('info', { cls: 'info' })}</button>`
+              : `<span class="st-note">${note}</span>`}</div>
             <span class="chrome st-fig">${money(s.home * r.rate(h, disp))}</span><span class="unit">${esc(disp)}</span>
           </div>
         </div>
@@ -295,12 +317,13 @@
         ${side ? '' : faceDisc('summary')}
         <div><h1 class="title">Summary</h1><p class="sub">Where the money goes on ${esc(t.name)}</p></div>
       </div>
+      ${side ? '' : tripBar()}
       <div class="card sum-card">
         <div class="sum-top"><span class="lbl">Trip total</span><span class="chrome">${money(r.totalHome * k)}</span><span class="unit">${esc(disp)}</span></div>
         <div class="waffle${active ? ' isolate' : ''}" role="img" aria-label="Waffle chart of the trip's costs: ${esc(label)}" data-waffle>${waffleHTML(counts, '', active)}</div>
         <div class="readout" aria-live="polite">${readout}</div>
       </div>
-      <p class="hint">Lamps fill in the order you plan, flights first and insurance last, each a shade of the one light.</p>
+      <p class="hint">Lamps fill in the order you plan, flights first and insurance last, each category in its own colour.</p>
       <h2 class="section">By category</h2>
       <div class="card list legend">${legend}</div>
       <h2 class="section">Per traveller</h2>
@@ -377,7 +400,8 @@
       <h2 class="section">Card fee</h2>
       <div class="card list"><div class="row"><div class="words"><div class="name">Your bank's fee</div><div class="detail">Added to card purchases in another currency</div></div><input class="well inline" inputmode="decimal" autocomplete="off" data-num data-target="settings" data-field="cardFee" value="${shown(S.settings.cardFee)}" placeholder="0" aria-label="Card fee, percent"><span class="suffix">%</span></div></div>
       <h2 class="section">Cash</h2>
-      <div class="card list"><div class="row"><div class="words"><div class="name">Exchange spread</div><div class="detail">What buying cash costs over the market rate</div></div><input class="well inline" inputmode="decimal" autocomplete="off" data-num data-target="settings" data-field="cashFee" value="${shown(S.settings.cashFee)}" placeholder="0" aria-label="Cash spread, percent"><span class="suffix">%</span></div></div>
+      <div class="card list"><div class="row"><div class="words"><div class="name">Cash spread</div><div class="detail">What an exchange house keeps over the market rate</div></div><input class="well inline" inputmode="decimal" autocomplete="off" data-num data-target="settings" data-field="cashFee" value="${shown(S.settings.cashFee)}" placeholder="0" aria-label="Cash spread, percent"><span class="suffix">%</span></div>
+        <button class="row" data-act="open" data-dlg="fees" data-pay="cash">${icon('info', { cls: 'lead' })}<div class="words"><div class="name">What are these fees?</div><div class="detail">The card fee and the cash spread, with today's numbers</div></div>${icon('chevron', { cls: 'chev', w: 1.8 })}</button></div>
       <h2 class="section">Live data</h2>
       <div class="card list">
         <div class="row"><span class="dot${srcDot}"></span><div class="words"><div class="name">${srcName}</div><div class="detail">${srcDetail}</div></div></div>
@@ -549,6 +573,29 @@
         return { title: 'Delete trip', sub: victim.name, face: 'worried', body: `
           <p class="dlg-text">${esc(victim.name)} and all its costs will be gone from this device.</p>
           <div class="actions"><button class="btn dark rim rim-dark" data-act="close">Keep it</button><button class="btn lit rim rim-lit" data-act="delete-trip" data-id="${esc(victim.id)}">Delete</button></div>` };
+      }
+      case 'fees': {
+        // what paying in another currency costs, with this trip's numbers
+        const card = +S.settings.cardFee || 0, cash = +S.settings.cashFee || 0;
+        const foreign = t.currency !== h, mkt = r.rate(t.currency, h);
+        const example = foreign && isFinite(mkt) && mkt > 0 ? `
+          <div class="estimates">
+            <div class="row"><div class="words"><div class="name">Market rate</div><div class="detail">The mid-market rate${t.rateMode === 'manual' ? ' (your own)' : ''}</div></div><span class="value">${price(mkt, h)} ${esc(h)}</span></div>
+            <div class="row"><div class="words"><div class="name">By card</div><div class="detail">+${+card.toFixed(2)}% card fee</div></div><span class="value">${price(mkt * (1 + card / 100), h)} ${esc(h)}</span></div>
+            <div class="row"><div class="words"><div class="name">In cash</div><div class="detail">+${+cash.toFixed(2)}% spread</div></div><span class="value">${price(mkt * (1 + cash / 100), h)} ${esc(h)}</span></div>
+          </div>
+          <p class="dnote">What 1 ${esc(t.currency)} costs you each way, today.</p>` : '';
+        return { title: d.pay === 'card' ? 'Card fee' : 'Cash spread', sub: 'What paying in another currency costs', face: 'thinking', body: `
+          <div class="explain">${[
+`<div class="ex${d.pay === 'cash' ? ' on' : ''}"><span class="lbl">${icon('cash')}Cash spread</span>
+              <p>Exchange houses buy and sell each currency at two prices. They sell you euros, dollars or any other cash for more than the market rate and keep the difference: that difference is the spread. It's about 1&ndash;3% at a good exchange house or bank, and 5&ndash;10% or more at airports, hotels and tourist spots. Look for the "sell" rate on their board and compare it with the market rate.</p></div>`,
+`<div class="ex${d.pay === 'card' ? ' on' : ''}"><span class="lbl">${icon('card')}Card fee</span>
+              <p>Paying by card abroad, your bank converts at about the market rate and adds its foreign transaction fee, usually 1&ndash;3% (some cards charge nothing). If a shop or ATM offers to charge you in your own currency, say no: their rate is usually worse.</p></div>`]
+            [d.pay === 'card' ? 'reverse' : 'slice']().join('')}
+          </div>
+          ${example}
+          <p class="dnote">Set your own percentages on the Rates page. They only apply to sections paid in ${foreign ? esc(t.currency) : 'another currency'}; payments in ${esc(h)} cost nothing extra.</p>
+          <div class="actions">${closeBtn()}</div>` };
       }
       case 'message':
         return { title: d.title, sub: d.sub || '', face: d.face || 'neutral', body: `<p class="dlg-text">${esc(d.text)}</p><div class="actions">${closeBtn('OK')}</div>` };
@@ -744,6 +791,7 @@
         if (dlg === 'currency') return openDialog({ type: 'currency', for: el.dataset.for, focus: '.search' }, el);
         if (dlg === 'trip') return openDialog({ type: 'trip' }, el);
         if (dlg === 'flight') return openDialog({ type: 'flight', sec: 'flights' }, el);
+        if (dlg === 'fees') return openDialog({ type: 'fees', pay: el.dataset.pay }, el);
         return openDialog({ type: dlg, sec: el.dataset.sec, id: el.dataset.id }, el);
       }
       case 'view':
@@ -812,8 +860,20 @@
       case 'open-trip':
         S.open(el.dataset.id);
         ui.tab = 'plan'; ui.scroll.plan = 0;
-        render(); window.scrollTo(0, 0); react('happy', 1500);
+        render(); window.scrollTo(0, 0); centreChip(false); react('happy', 1500);
         return;
+      case 'switch-trip': {
+        if (el.dataset.id === S.active.id) return;
+        S.open(el.dataset.id);
+        ui.hover = null;
+        render();
+        const page = $('#page-' + ui.tab);
+        page.classList.remove('page-in'); void page.offsetWidth; page.classList.add('page-in');
+        window.scrollTo(0, 0);
+        centreChip(true);
+        react('happy', 1100);
+        return;
+      }
       case 'dup-trip': {
         const copy = S.duplicate(el.dataset.id);
         ui.dialog = null;
@@ -832,7 +892,7 @@
       case 'new-trip': {
         const nt = S.add(D.blankTrip(home(), trip().currency));
         ui.tab = 'plan'; ui.scroll.plan = 0;
-        render(); window.scrollTo(0, 0);
+        render(); window.scrollTo(0, 0); centreChip(false);
         openDialog({ type: 'trip', focus: 'input[data-field="name"]' });
         react('excited');
         void nt;
@@ -993,6 +1053,7 @@
 
   // ---------------------------------------------------------------- start
   render();
+  centreChip(false);
   requestAnimationFrame(() => react('happy', 1500));
   R.refresh(home(), liveCurrencies(), false);
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !window.TripAndroid) {

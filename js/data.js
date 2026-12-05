@@ -14,9 +14,13 @@
     { id: 'insurance', name: 'Travel insurance', icon: 'status', line: 'Medical and trip cover' },
   ];
 
-  /** Lamp colours for the waffle: one hue, Nova's ice light, light to deep, fixed per category (never by rank).
-   *  Validated as an ordinal ramp on the glass: monotone lightness, steps >= 0.06 L, darkest 3.35 : 1. */
-  const LAMPS = ['#DCF2FF', '#A8D7FF', '#79BBF3', '#4A9FE3', '#1183CD', '#0068AD'];
+  /** Lamp colours for the waffle, one hue per category, fixed (never by rank): blue, magenta, yellow, violet, aqua,
+   *  orange. Validated on the glass (#090B12) as a categorical set: OKLCH L 0.48-0.70, chroma >= 0.1, every pair up
+   *  to two places apart >= 10 Delta E under each colour-blindness simulation and >= 19 for normal vision, each
+   *  >= 3 : 1 against the glass. The order keeps the two pairs that collide under colour blindness (magenta and aqua,
+   *  yellow and orange) three places apart, so they rarely touch in the waffle. Nova's own green and amber are left
+   *  out: they are its status signals. */
+  const LAMPS = ['#4A9FEC', '#E65595', '#C99417', '#9584EE', '#16AD8E', '#E8702F'];
 
   /** Currencies: code, name, the country whose round flag stands for it, decimals shown on small amounts. */
   const CURRENCIES = [

@@ -37,6 +37,17 @@ Each run's APK is also attached to the run in the Actions tab.
 - Back closes a dialog, then returns to the plan.
 - Every build's version number is the Actions run number, so each build is newer than the last.
 
+### Icon
+
+The icon is drawn the same way as Worldly's, by `tools/make_icon.py` (adapted from Worldly's own generator): a
+crystal ball on deep space, with an icy glint at its top left and a warm one at its bottom right. Where Worldly's ball
+holds a widget, this one holds a suitcase cut in clear glass, with its luggage tag turned and lit in Nova's ice light.
+The script writes the adaptive icon's layers, the legacy icons, the themed (monochrome) icon and the web app's icons:
+
+```sh
+python3 tools/make_icon.py android/app/src/main/res assets preview.png   # needs numpy and Pillow
+```
+
 ### Signing, so updates install over each other
 
 Android only installs an update that is signed with the same key as the version already on the phone. Builds are
@@ -58,12 +69,18 @@ Each run's summary prints the APK's signing certificate (SHA-256), so you can ch
 
 ## What it does
 
-- **Top of the plan:** the trip total, which you can flip between your currency and the trip's, plus a person and a
-  day. Below it are people and days (with steppers) and the trip currency with today's rate.
+- **Top of the plan:** a row of your saved trips. Tap one to switch to it, or tap + to start a new one. Below it are
+  the trip total, which you can flip between your currency and the trip's, plus a person and a day. Then come people
+  and days (with steppers) and the trip currency with today's rate.
 - **Six sections**, each with a subtotal and two segmented controls:
   - **Currency:** your money or theirs. Switching converts the prices already typed, so the total moves only by the fee.
-  - **Card or cash:** foreign card purchases add the card fee (default 2%). Foreign cash adds the exchange spread
+  - **Card or cash:** foreign card purchases add the card fee (default 2%). Foreign cash adds the cash spread
     (default 3%). Both are set on the Rates page. Payments in your own currency carry no fee.
+  - **What the fees mean:** tap a section's fee note (or "What are these fees?" on the Rates page) for a plain
+    explanation, with today's rate by card and in cash. The **cash spread** is the gap between the market rate and
+    the rate an exchange house sells you cash at, which it keeps as its margin: about 1–3% at a good exchange house or
+    bank, and 5–10% or more at airports and hotels. The **card fee** is your bank's foreign transaction fee on top of
+    about the market rate.
 - **Flights:** pick an airline (29 carriers) and set short- or long-haul, one way or round trip, and stops. Seats are
   estimated per flight (every take-off), checked bags per direction, and a cabin bag only where the airline charges
   for one. Every estimate can be replaced with the price you actually see.
@@ -149,9 +166,11 @@ it:
 Some choices follow Nova's rules:
 
 - **Segmented controls, not switches:** each control states both of its choices, the way Nova's switches do.
-- **The waffle uses one light:** the six categories are six shades of the ice key, from light to deep, in the order
-  you plan them. The shades were checked for colour-blind separation. Each lamp is named in the readout and the
-  legend, so colour is never the only label.
+- **The waffle's colours:** each category has its own hue (blue, magenta, yellow, violet, aqua, orange), the one
+  place the planner adds colours to Nova. Nova's green and amber are left out, because they are its status signals.
+  The hues were checked on the glass for colour-blind separation, and are ordered so the two pairs that look alike to
+  colour-blind eyes sit three places apart. Each lamp is also named in the readout and the legend, so colour is never
+  the only label.
 
 The font is Futura 100 when it is installed on the device, and otherwise Jost (bundled, SIL OFL; see
 `fonts/JOST-OFL.txt`). Futura 100 is not redistributed.
@@ -171,5 +190,6 @@ js/icons-extra.js      extra glyphs drawn in Nova's icon style
 android/               the Android app: a full-screen web view over the bundled planner (MainActivity.java)
 .github/workflows/     builds, signs and publishes the APK
 tests/model.test.js    workbook parity and calculation tests
+tools/make_icon.py     draws the app icon (Android and web)
 sw.js, manifest.webmanifest, assets/   offline cache and app icons
 ```
