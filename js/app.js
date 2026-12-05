@@ -6,7 +6,7 @@
  *            by card or in cash, with its subtotal
  *   Summary  where the money goes, as a donut, one colour a category; per person, per day; how you'll pay
  *   Trips    every saved trip, with its own small donut; new, duplicate, delete, back up
- *   Rates    home currency, the trip's rate (live or your own), your bank's card fee, the cash spread, and where
+ *   Rates    home currency, the trip's rate (live or your own), your bank's card fee, the cash rates, and where
  *            the rates come from
  */
 (function () {
@@ -31,11 +31,11 @@
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
   const roundTo = (v, cur) => { const f = Math.pow(10, dpOf(cur)); return Math.round(v * f) / f; };
   /** Groups thousands with commas while typing; a typed point stays (Nova: 1,250,000.5). */
-  function group(raw) {
+  function group(raw, places) {
     const s = String(raw).replace(/[^0-9.]/g, '');
     const dot = s.indexOf('.');
     const int = (dot < 0 ? s : s.slice(0, dot)).replace(/^0+(?=\d)/, '');
-    const dec = dot < 0 ? null : s.slice(dot + 1).replace(/\./g, '').slice(0, 2);
+    const dec = dot < 0 ? null : s.slice(dot + 1).replace(/\./g, '').slice(0, places || 2);
     return int.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (dec == null ? '' : '.' + dec);
   }
   const shown = (v) => (v == null || v === '' ? '' : group(String(Math.round(v * 100) / 100)));
@@ -180,11 +180,11 @@
     for (const row of s.rows) rows.push(renderRow(t, c, sec, s, row));
     rows.push(`<button class="row add" data-act="add-item" data-sec="${c.id}"><div class="words"><div class="name">Add a cost</div></div>${icon('plus', { cls: 'plus', w: 1.8 })}</button>`);
 
-    const feeName = sec.pay === 'cash' ? 'cash spread' : 'card fee';
-    const feeNote = sec.pay === 'cash' && r.cashVia === 'usd' ? 'spread, via dollars' : feeName;
+    const feeName = sec.pay === 'cash' ? 'cash rate' : 'card fee';
     let note;
     if (!isFinite(s.home)) note = `No rate for ${esc(s.cur)} yet`;
-    else if (s.foreign) note = `${price(s.subtotal, s.cur)} ${esc(s.cur)} + ${+(s.fee * 100).toFixed(2)}% ${feeNote}`;
+    else if (s.foreign && sec.pay === 'cash') note = `${price(s.subtotal, s.cur)} ${esc(s.cur)} in cash${r.cash.set ? ` at ${rateText(s.cashRate)} ${esc(h)}${r.cash.route === 'usd' ? ', via dollars' : ''}` : ` at the market rate${r.cash.route === 'usd' ? ', via dollars' : ''}`}`;
+    else if (s.foreign) note = `${price(s.subtotal, s.cur)} ${esc(s.cur)} + ${+(s.fee * 100).toFixed(2)}% card fee`;
     else if (disp !== s.cur) note = `${money(s.subtotal)} ${esc(s.cur)}, no fees`;
     else note = `Paid in ${esc(s.cur)}, no fees`;
     return `
@@ -196,7 +196,7 @@
           <div class="list">${rows.join('')}</div>
           <div class="subtotal">
             <div class="st-words"><span class="lbl">Subtotal</span>${s.foreign && isFinite(s.home)
-              ? `<button class="st-note st-explain" data-act="open" data-dlg="fees" data-pay="${sec.pay}" aria-label="${note}. What is the ${feeName}?">${note}${icon('info', { cls: 'info' })}</button>`
+              ? `<button class="st-note st-explain" data-act="open" data-dlg="fees" data-pay="${sec.pay}" aria-label="${note}. ${sec.pay === 'cash' ? 'Set the cash rate' : 'What is the card fee?'}">${note}${icon('info', { cls: 'info' })}</button>`
               : `<span class="st-note">${note}</span>`}</div>
             <span class="chrome st-fig">${money(s.home * r.rate(h, disp))}</span><span class="unit">${esc(disp)}</span>
           </div>
@@ -363,7 +363,9 @@
     }).join('');
     const pays = r.payments.map((p) => {
       const foreign = p.cur !== h;
-      const fee = foreign ? `${p.via === 'usd' ? 'Taken as dollars · ' : ''}${+(p.fee * 100).toFixed(2)}% ${p.pay === 'cash' ? 'spread' : 'card fee'}, ${money(p.home)} ${esc(h)} at home` : 'No fees';
+      const fee = !foreign ? 'No fees' : p.pay === 'cash'
+        ? `${p.via === 'usd' ? 'Via dollars, 1' : 'At'} ${p.via === 'usd' ? esc(p.cur) + ' = ' : ''}${rateText(p.cashRate)} ${esc(h)}${r.cash.set ? '' : ' (market)'}, ${money(p.home)} ${esc(h)} at home`
+        : `${+(p.fee * 100).toFixed(2)}% card fee, ${money(p.home)} ${esc(h)} at home`;
       return `<div class="row">${icon(p.pay === 'cash' ? 'cash' : 'card', { cls: 'lead' })}
         <div class="words"><div class="name">${p.pay === 'cash' ? 'Cash' : 'Card'} in ${esc(p.cur)}</div><div class="detail">${fee}</div></div>
         <span class="value">${price(p.amount, p.cur)} ${esc(p.cur)}</span></div>`;
@@ -399,10 +401,9 @@
   function cashHint(p) {
     if (!p) return 'Card amounts in another currency include your bank\'s fee once they reach home.';
     if (p.via !== 'usd') return `Buy about ${price(p.amount, p.cur)} ${esc(p.cur)} in cash before you go, or take it out there.`;
-    // the exchange house there keeps its spread, so it takes a few more dollars to come out with the same amount
-    const usd = p.amount * r.rate(p.cur, 'USD') * (1 + (+S.settings.cashAbroadFee || 0) / 100);
+    const usd = p.amount / r.cash.there; // at what a dollar gets there
     return isFinite(usd) && usd > 0
-      ? `Take about ${price(usd, 'USD')} USD in cash and change it there for the ${price(p.amount, p.cur)} ${esc(p.cur)} you'll spend. That includes the spread there.`
+      ? `Take about ${price(usd, 'USD')} USD in cash and change it there for the ${price(p.amount, p.cur)} ${esc(p.cur)} you'll spend.`
       : `Take dollars in cash and change them there for the ${price(p.amount, p.cur)} ${esc(p.cur)} you'll spend.`;
   }
 
@@ -462,8 +463,8 @@
       ${t.currency === h ? '' : `
       <h2 class="section">Rate used</h2>
       ${seg([{ val: 'live', label: icon('wave') + 'Market' }, { val: 'manual', label: icon('pencil') + 'Your own' }], t.rateMode, 'data-act="rate-mode"')}
-      ${t.rateMode === 'manual' ? `<div class="card list" style="margin-top:var(--gap)"><div class="row"><div class="words"><div class="name">1 ${esc(t.currency)} in ${esc(h)}</div><div class="detail">As your bank or exchange house quotes it (market ${price(market, h)})</div></div><input class="well inline" inputmode="decimal" autocomplete="off" data-num data-target="trip" data-field="manualRate" value="${shown(t.manualRate)}" placeholder="${shown(roundTo(market, h))}" aria-label="Your rate"></div></div>` : ''}
-      <p class="hint">${t.rateMode === 'manual' ? 'Your rate is used between the trip currency and home; the fees below still apply on top.' : 'Market: the mid-market rate, as Worldly shows it. Card and cash fees are added on top.'}</p>`}
+      ${t.rateMode === 'manual' ? `<div class="card list" style="margin-top:var(--gap)"><div class="row"><div class="words"><div class="name">1 ${esc(t.currency)} in ${esc(h)}</div><div class="detail">As your bank quotes it (market ${price(market, h)})</div></div><input class="well inline" inputmode="decimal" autocomplete="off" data-num data-target="trip" data-field="manualRate" value="${shown(t.manualRate)}" placeholder="${shown(roundTo(market, h))}" aria-label="Your rate"></div></div>` : ''}
+      <p class="hint">${t.rateMode === 'manual' ? 'Your rate is used for card payments, with the card fee on top. Cash uses the exchange house\'s rate below.' : 'Market: the mid-market rate, as Worldly shows it. Card payments add your bank\'s fee; cash uses the exchange house\'s rate below.'}</p>`}
       <h2 class="section">Card fee</h2>
       <div class="card list"><div class="row"><div class="words"><div class="name">Your bank's fee</div><div class="detail">Added to card purchases in another currency</div></div><input class="well inline" inputmode="decimal" autocomplete="off" data-num data-target="settings" data-field="cardFee" value="${shown(S.settings.cardFee)}" placeholder="0" aria-label="Card fee, percent"><span class="suffix">%</span></div></div>
       <h2 class="section">Cash</h2>
@@ -477,13 +478,19 @@
       <p class="hint">Rates are free and need no account: Wise's live feed, then fawazahmed0's currency-api, then open.er-api.com. They're checked at most once an hour; Refresh asks now.</p>`;
   }
 
-  /** A fee setting, in %. */
-  function feeRow(field, name, detail) {
-    return `<div class="row"><div class="words"><div class="name">${name}</div><div class="detail">${detail}</div></div><input class="well inline" inputmode="decimal" autocomplete="off" data-num data-target="settings" data-field="${field}" value="${shown(S.settings[field])}" placeholder="0" aria-label="${esc(name)}, percent"><span class="suffix">%</span></div>`;
-  }
   const pctText = (f) => `${+(f * 100).toFixed(2)}%`;
+  /** An exchange rate as people read it off a board: 4,410 or 4,410.5; 3.72; 0.8634. */
+  const rateText = (v) => (isFinite(v) && v > 0 ? group(String(+v.toFixed(v >= 1000 ? 0 : v >= 100 ? 1 : v >= 1 ? 3 : 4)), 4) : '–');
+  const shownRate = (v) => (v == null ? '' : group(String(+(+v).toFixed(4)), 4));
+  /** What a cash rate costs over the market's, in words. */
+  function overMarket(rate, market) {
+    if (!(market > 0) || !isFinite(rate)) return '';
+    const f = rate / market - 1;
+    if (Math.abs(f) < 0.00005) return 'the same as the market';
+    return `${f > 0 ? '+' : '−'}${pctText(Math.abs(f))} ${f > 0 ? 'over' : 'under'} the market`;
+  }
 
-  /** How this trip's cash is bought: its currency at home, or dollars changed there. Null when there's no choice. */
+  /** How this trip's cash is bought: its currency at home, or dollars changed there. Empty when there's no choice. */
   function cashRouteSeg(t) {
     const h = home(), cur = t.currency;
     if (cur === h || cur === 'USD') return '';
@@ -492,33 +499,42 @@
     M.cashRoute(t, S.settings), 'data-act="set" data-target="trip" data-field="cashVia"', 'sm cash-route');
   }
 
-  /** The Rates page's cash part: the route for this trip, then the spreads it uses. */
-  function cashSection(t) {
-    const h = home(), cur = t.currency, via = M.cashRoute(t, S.settings);
-    const atHomeUsd = feeRow('cashUsdFee', 'Spread on dollars', 'What an exchange house at home keeps when it sells you dollars');
-    let rows, hint;
-    if (cur === h) {
-      rows = feeRow('cashFee', 'Cash spread', 'What an exchange house keeps over the market rate when it sells you another currency');
-      hint = `This trip is in ${esc(h)}, so its cash costs nothing extra.`;
-    } else if (cur === 'USD') {
-      rows = atHomeUsd;
-      hint = 'You buy dollars at home before you go.';
-    } else if (via === 'local') {
-      rows = feeRow('cashFee', `Spread on ${esc(cur)}`, `What an exchange house at home keeps when it sells you ${esc(cur)}`);
-      hint = `You buy ${esc(cur)} at home before you go: one spread. It differs from one currency to another, so look up the "sell" rate for ${esc(cur)}.`;
-    } else {
-      rows = (h === 'USD' ? '' : atHomeUsd)
-        + feeRow('cashAbroadFee', 'Changing dollars there', `What an exchange house keeps when it changes your dollars into ${esc(cur)}`)
-        + `<div class="row"><div class="words"><div class="name">Together</div><div class="detail">${h === 'USD' ? 'One spread, there' : 'Two spreads, one after the other'}</div></div><span class="value">${pctText(M.cashSpread(t, S.settings))}</span></div>`;
-      hint = h === 'USD'
-        ? `You take dollars and change them into ${esc(cur)} there.`
-        : `You buy dollars at home and change them into ${esc(cur)} there, so you pay two spreads. It can still come out cheaper when ${esc(cur)} is hard to find at home, or sold at a wide spread.`;
+  /** One exchange rate to type, as the board shows it; empty means the market's (its placeholder). */
+  function rateRow(t, field, name, detail, unit, market) {
+    return `<div class="row"><div class="words"><div class="name">${name}</div><div class="detail">${detail}</div></div><input class="well inline" inputmode="decimal" autocomplete="off" data-num data-dp="4" data-nullable data-target="trip" data-field="${field}" value="${shownRate(t[field])}" placeholder="${isFinite(market) && market > 0 ? rateText(market) : ''}" aria-label="${esc(name)}, in ${esc(unit)}"><span class="suffix">${esc(unit)}</span></div>`;
+  }
+
+  /** The rates this trip's cash route needs, and what 1 of its currency comes to. Rows for a .list. */
+  function cashRows(t) {
+    const h = home(), cur = esc(t.currency), c = r.cash;
+    if (t.currency === h) return '';
+    if (c.route === 'local') {
+      return rateRow(t, 'cashRate', `1 ${cur} costs`, c.set
+        ? `What the exchange house sells it for · ${overMarket(c.rate, c.market)} (${rateText(c.market)})`
+        : `What the exchange house sells it for (its "sell" rate) · market ${rateText(c.market)}`, h, c.market);
     }
-    const route = cashRouteSeg(t);
+    return (h === 'USD' ? '' : rateRow(t, 'usdRate', '1 USD at home costs', `What an exchange house at home sells a dollar for · market ${rateText(r.rate('USD', h))}`, h, r.rate('USD', h)))
+      + rateRow(t, 'usdThere', '1 USD there gives', `The ${cur} an exchange house there gives for a dollar (its "buy" rate) · market ${rateText(r.rate('USD', t.currency))}`, t.currency, r.rate('USD', t.currency))
+      + `<div class="row"><div class="words"><div class="name">So 1 ${cur} costs you</div><div class="detail">${c.set ? overMarket(c.rate, c.market) : 'At the market rate, until you type the rates above'}</div></div><span class="value">${rateText(c.rate)} ${esc(h)}</span></div>`;
+  }
+
+  /** Under the rates: what to type, and what happens until you do. */
+  function cashNote(t) {
+    const h = home(), cur = esc(t.currency), c = r.cash;
+    if (t.currency === h) return `This trip is in ${esc(h)}, so its cash needs no exchange.`;
+    const until = c.set ? '' : ' Until you do, the market rate is used, and real cash usually costs a little more.';
+    return c.route === 'usd'
+      ? `Type what a dollar costs at home and how many ${cur} it gets there; the planner works out what each ${cur} costs you.${until}`
+      : `Type the rate on the exchange house's board for ${cur}. Every section paid in cash uses it.${until}`;
+  }
+
+  /** The Rates page's cash part: the route for this trip, then the rates it uses. */
+  function cashSection(t) {
+    const route = cashRouteSeg(t), rows = cashRows(t);
     return `${route ? `<div class="route-wrap">${route}</div>` : ''}
       <div class="card list">${rows}
-        <button class="row" data-act="open" data-dlg="fees" data-pay="cash">${icon('info', { cls: 'lead' })}<div class="words"><div class="name">What are these fees?</div><div class="detail">The card fee and the cash spreads, with today's numbers</div></div>${icon('chevron', { cls: 'chev', w: 1.8 })}</button></div>
-      <p class="hint">${route ? `How you get cash for ${esc(t.name)}. ` : ''}${hint}</p>`;
+        <button class="row" data-act="open" data-dlg="fees" data-pay="cash">${icon('info', { cls: 'lead' })}<div class="words"><div class="name">How cash and card compare</div><div class="detail">Today's rate for 1 ${esc(t.currency)} each way</div></div>${icon('chevron', { cls: 'chev', w: 1.8 })}</button></div>
+      <p class="hint">${route ? `How you get cash for ${esc(t.name)}. ` : ''}${cashNote(t)}</p>`;
   }
 
   // ---------------------------------------------------------------- dialogs
@@ -687,37 +703,33 @@
       case 'fees': {
         // what paying in another currency costs, with this trip's numbers
         const card = (+S.settings.cardFee || 0) / 100;
-        const foreign = t.currency !== h, mkt = r.rate(t.currency, h), cur = esc(t.currency);
-        const via = M.cashRoute(t, S.settings), route = cashRouteSeg(t);
-        const exRow = (name, detail, f, on) => `<div class="row${on ? ' on' : ''}"><div class="words"><div class="name">${name}</div><div class="detail">${detail}</div></div><span class="value">${price(mkt * (1 + f), h)} ${esc(h)}</span></div>`;
-        const local = M.cashSpread(t, S.settings, 'local'), usd = M.cashSpread(t, S.settings, 'usd');
-        const cashRows = !route
-          ? exRow('In cash', `+${pctText(local)} spread`, local, false)
-          : exRow(`Cash: ${cur} bought at home`, `+${pctText(local)} spread`, local, via === 'local')
-            + exRow('Cash: dollars changed there', h === 'USD' ? `+${pctText(usd)} spread there` : `+${pctText(usd)}: ${pctText((+S.settings.cashUsdFee || 0) / 100)} at home, then ${pctText((+S.settings.cashAbroadFee || 0) / 100)} there`, usd, via === 'usd');
-        const example = foreign && isFinite(mkt) && mkt > 0 ? `
+        const foreign = t.currency !== h, mkt = r.rate(t.currency, h), cur = esc(t.currency), c = r.cash;
+        const known = foreign && isFinite(mkt) && mkt > 0;
+        const exRow = (name, detail, v, on) => `<div class="row${on ? ' on' : ''}"><div class="words"><div class="name">${name}</div><div class="detail">${detail}</div></div><span class="value">${rateText(v)} ${esc(h)}</span></div>`;
+        const compare = known ? `
           <div class="estimates">
-            <div class="row"><div class="words"><div class="name">Market rate</div><div class="detail">The mid-market rate${t.rateMode === 'manual' ? ' (your own)' : ''}</div></div><span class="value">${price(mkt, h)} ${esc(h)}</span></div>
-            ${exRow('By card', `+${pctText(card)} card fee`, card, false)}
-            ${cashRows}
+            ${exRow('Market rate', `The mid-market rate${t.rateMode === 'manual' ? ' (your own)' : ''}`, mkt, false)}
+            ${exRow('By card', `+${pctText(card)} card fee`, mkt * (1 + card), d.pay === 'card')}
+            ${exRow(c.route === 'usd' ? 'In cash, via dollars' : 'In cash', c.set ? overMarket(c.rate, mkt) : 'At the market rate until you type yours', c.rate, d.pay === 'cash')}
           </div>
-          <p class="dnote">What 1 ${cur} costs you each way, today.${route ? ` The lit line is how this trip's cash is bought; switch it here or on the Rates page.` : ''}</p>` : '';
-        const dollars = route ? `
-          <div class="ex${d.pay === 'cash' && via === 'usd' ? ' on' : ''}"><span class="lbl">${icon('cash')}Taking dollars</span>
-              <p>${h === 'USD' ? `Changing your dollars into ${cur} there costs one spread, the one the exchange house there keeps.`
-                : `Buying dollars at home and changing them into ${cur} there means two conversions, each with its own spread: your exchange house's on dollars (often low), then the one kept by the exchange house there. The two add up, so it usually costs more. It can still win when ${cur} is hard to find at home or sold at a wide spread.`}</p></div>` : '';
-        return { title: d.pay === 'card' ? 'Card fee' : 'Cash spread', sub: 'What paying in another currency costs', face: 'thinking', body: `
-          <div class="explain">${(() => {
-            const cashEx = `<div class="ex${d.pay === 'cash' && via !== 'usd' ? ' on' : ''}"><span class="lbl">${icon('cash')}Cash spread</span>
-              <p>Exchange houses buy and sell each currency at two prices. They sell you euros, dollars or any other cash for more than the market rate and keep the difference: that difference is the spread. It's about 1&ndash;3% at a good exchange house or bank, and 5&ndash;10% or more at airports, hotels and tourist spots. Look for the "sell" rate on their board and compare it with the market rate.</p></div>`;
-            const cardEx = `<div class="ex${d.pay === 'card' ? ' on' : ''}"><span class="lbl">${icon('card')}Card fee</span>
-              <p>Paying by card abroad, your bank converts at about the market rate and adds its foreign transaction fee, usually 1&ndash;3% (some cards charge nothing). If a shop or ATM offers to charge you in your own currency, say no: their rate is usually worse.</p></div>`;
-            return d.pay === 'card' ? cardEx + cashEx + dollars : cashEx + dollars + cardEx;
-          })()}
-          </div>
-          ${d.pay === 'cash' && route ? `<div class="route-wrap">${route}</div>` : ''}
-          ${example}
-          <p class="dnote">Set your own percentages on the Rates page. They only apply to sections paid in ${foreign ? esc(t.currency) : 'another currency'}; payments in ${esc(h)} cost nothing extra.</p>
+          <p class="dnote">What 1 ${cur} costs you each way, today.</p>` : '';
+        if (d.pay === 'card') {
+          return { title: 'Card fee', sub: 'What paying by card abroad costs', face: 'thinking', body: `
+            <div class="explain"><div class="ex on"><span class="lbl">${icon('card')}Card fee</span>
+              <p>Paying by card abroad, your bank converts at about the market rate and adds its foreign transaction fee, usually 1&ndash;3% (some cards charge nothing). If a shop or ATM offers to charge you in your own currency, say no: their rate is usually worse.</p></div></div>
+            ${compare}
+            <p class="dnote">Set your bank's fee on the Rates page. It only applies to card payments in ${foreign ? cur : 'another currency'}; payments in ${esc(h)} cost nothing extra.</p>
+            <div class="actions">${closeBtn()}</div>` };
+        }
+        const route = cashRouteSeg(t);
+        return { title: 'Cash rate', sub: foreign ? `What ${cur} in cash costs you` : 'What cash costs you', face: 'thinking', body: `
+          <div class="explain"><div class="ex on"><span class="lbl">${icon('cash')}${c.route === 'usd' ? 'Dollars, changed there' : 'The exchange house\'s rate'}</span>
+            <p>${c.route === 'usd'
+              ? `You buy dollars at home and change them into ${cur} there. Type what a dollar costs at home and how many ${cur} it gets you there (the "buy" rate for dollars on their board).`
+              : `Exchange houses sell cash for a little more than the market rate and keep the difference. Type the rate on their board (the "sell" rate${foreign ? ` for ${cur}` : ''}), and every section paid in cash uses it.`}</p></div></div>
+          ${route ? `<div class="route-wrap">${route}</div>` : ''}
+          ${foreign ? `<div class="estimates rates-in">${cashRows(t)}</div>` : ''}
+          ${compare}
           <div class="actions">${closeBtn()}</div>` };
       }
       case 'message':
@@ -952,6 +964,7 @@
             const old = t.currency;
             for (const c of D.CATEGORIES) { const sec = t.sections[c.id]; if (sec.currency === 'foreign') convertSection(sec, old, code); }
             t.currency = code; t.rateMode = 'live'; t.manualRate = null;
+            t.cashRate = null; t.usdThere = null; // quoted in or for the old currency
           }
         } else if (code !== S.settings.home) {
           const old = S.settings.home;
@@ -960,6 +973,7 @@
             for (const c of D.CATEGORIES) { const sec = tr.sections[c.id]; if (sec.currency === 'local') convertSection(sec, old, code, rr.rate); }
           }
           S.settings.home = code;
+          for (const tr of S.trips) { tr.cashRate = null; tr.usdRate = null; } // quoted in the old home currency
           R.rebase(code);
           R.refresh(code, liveCurrencies(), true);
         }
@@ -1093,7 +1107,7 @@
       // keep the caret after the same digit while commas come and go
       const caret = el.selectionStart;
       const before = el.value.slice(0, caret).replace(/[^0-9.]/g, '').length;
-      const g = group(el.value);
+      const g = group(el.value, +el.dataset.dp || 2); // exchange rates keep 4 decimals (1 USD = 0.8634 EUR)
       if (g !== el.value) {
         el.value = g;
         let pos = 0, seen = 0;

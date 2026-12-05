@@ -78,18 +78,16 @@ Each run's summary prints the APK's signing certificate (SHA-256), so you can ch
   another.
 - **Six sections**, each with a subtotal and two segmented controls:
   - **Currency:** your money or theirs. Switching converts the prices already typed, so the total moves only by the fee.
-  - **Card or cash:** foreign card purchases add the card fee (default 2%). Foreign cash adds the cash spread. Payments
-    in your own currency carry no fee.
-  - **How you get the cash**, for each trip (Rates page, or the fee explanation): buy the trip's currency at home
-    (one spread, default 3%), or take dollars and change them there. Dollars mean two conversions, so two spreads
-    one after the other: buying dollars at home (default 2%), then changing them there (default 3%), which comes to
-    5.06%. The summary then says how many dollars to take. A dollar trip needs no choice: it's one spread, on dollars.
-  - **What the fees mean:** tap a section's fee note (or "What are these fees?" on the Rates page) for a plain
-    explanation, with today's rate by card and in cash. The **cash spread** is the gap between the market rate and
-    the rate an exchange house sells you cash at, which it keeps as its margin: about 1–3% at a good exchange house or
-    bank, and 5–10% or more at airports and hotels. The **card fee** is your bank's foreign transaction fee on top of
-    about the market rate. For cash, the explanation sets both routes side by side with today's rate, so you can see
-    which is cheaper for the trip.
+  - **Card or cash:** foreign card purchases add your bank's card fee (default 2%). Foreign cash uses the rate the
+    exchange house gives you, which you type in. Payments in your own currency carry no fee.
+  - **The cash rate**, for each trip: tap a cash section's note (or open the Rates page) and type the rate off the
+    exchange house's board, for example 1 EUR = 4,550 COP. Until you do, the market rate stands in, and the note says
+    so. If you take dollars instead, pick **Dollars** and type two rates: what a dollar costs at home (1 USD =
+    3,980 COP) and what it gets there (1 USD = 0.86 EUR). The planner works out what each euro costs you, and the
+    summary says how many dollars to take. Trips in dollars only need the first rate.
+  - **Card and cash side by side:** the same screen shows what 1 unit of the trip's currency costs at the market
+    rate, by card and in cash, and how far your cash rate is above the market. The **card fee** is your bank's
+    foreign transaction fee on top of about the market rate.
 - **Flights:** pick an airline (29 carriers) and set short- or long-haul, one way or round trip, and stops. Seats are
   estimated per flight (every take-off), checked bags per direction, and a cabin bag only where the airline charges
   for one. Every estimate can be replaced with the price you actually see.
@@ -101,8 +99,8 @@ Each run's summary prints the APK's signing certificate (SHA-256), so you can ch
   in a badge, and the trip total sits in the middle. Tap a slice, or a category in the legend, to lift it out, dim the
   rest and show its amount in the middle. The category list below it is the table view, with totals and per-person
   figures. Each saved trip shows a small donut on its tile.
-- **Rates:** your home currency, the rate source and its age, the card fee, how the trip's cash is bought and its
-  spreads, and a manual rate for when you already know the rate you will get.
+- **Rates:** your home currency, the rate source and its age, the card fee, the trip's cash rates, and a manual rate
+  for card payments when you already know the rate your bank gives.
 
 ## The sections
 
@@ -130,9 +128,10 @@ The sheet's lodging cleaning (2% a night) and taxes (4% a night) are replaced by
 
 ```
 quantity  = count × (people, if it is for each person) × (days | nights = days − 1 | once)
-in home   = price × quantity × rate × (1 + card fee or cash spread)    (no fee when paid in your own currency)
-cash spread, trip currency bought at home = its spread
-cash spread, dollars changed there        = (1 + spread on dollars at home) × (1 + spread there) − 1
+by card   = price × quantity × rate × (1 + card fee)       (no fee when paid in your own currency)
+in cash   = price × quantity × cash rate
+cash rate = the exchange house's rate for 1 of the trip's currency, or, via dollars,
+            (what 1 USD costs at home) ÷ (what 1 USD gets there)     (the market rate until you type one)
 ```
 
 - **Food & drink** adds a service charge (default 10%) on top.
@@ -197,7 +196,7 @@ The font is Futura 100 when it is installed on the device, and otherwise Jost (b
 index.html             the shell: pages, tab bar, dialog layer
 css/app.css            the planner's parts, on top of vendor/nova/tokens/nova.css
 js/data.js             sections, currencies, seed rates, airlines, stay platforms, the sample trip
-js/model.js            the calculation: lines, subtotals, fees and cash routes, totals, the donut's shares
+js/model.js            the calculation: lines, subtotals, card fees and cash rates, totals, the donut's shares
 js/rates.js            the rate chain and its cache
 js/store.js            saved trips and settings, backup import and export
 js/morph.js            patches the page in place so controls animate instead of jumping

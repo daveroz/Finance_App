@@ -115,9 +115,8 @@
       cleaningNote: 'Housekeeping is included', serviceNote: 'No service fee', taxNote: 'VAT, sales and city taxes at the desk' },
   };
 
-  // fees in %: the bank's on card payments abroad; the exchange house's spread on the trip's currency at home, on
-  // dollars at home, and on changing dollars into the trip's currency there
-  const DEFAULT_SETTINGS = { home: 'COP', cardFee: 2, cashFee: 3, cashUsdFee: 2, cashAbroadFee: 3 };
+  // the bank's fee on card payments abroad, in %. Cash has no fee setting: each trip keeps the exchange houses' rates
+  const DEFAULT_SETTINGS = { home: 'COP', cardFee: 2 };
 
   let n = 0;
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + (n++).toString(36);
@@ -127,7 +126,7 @@
   function sampleTrip() {
     return {
       id: uid(), name: 'Europe', created: Date.now(), updated: Date.now(),
-      people: 3, days: 15, currency: 'EUR', rateMode: 'live', manualRate: 4069, cashVia: 'local',
+      people: 3, days: 15, currency: 'EUR', rateMode: 'live', manualRate: 4069, cashVia: 'local', cashRate: null, usdRate: null, usdThere: null,
       sections: {
         flights: { currency: 'local', pay: 'card', airline: 'avianca', haul: 'long', roundTrip: true, stops: 0,
           seat: 'standard', bags: 1, cabin: false, seatPrice: null, bagPrice: null, cabinPrice: null,
@@ -152,7 +151,7 @@
   function blankTrip(home, currency) {
     return {
       id: uid(), name: 'New trip', created: Date.now(), updated: Date.now(),
-      people: 2, days: 7, currency: currency || (home === 'EUR' ? 'USD' : 'EUR'), rateMode: 'live', manualRate: null, cashVia: 'local',
+      people: 2, days: 7, currency: currency || (home === 'EUR' ? 'USD' : 'EUR'), rateMode: 'live', manualRate: null, cashVia: 'local', cashRate: null, usdRate: null, usdThere: null,
       sections: {
         flights: { currency: 'local', pay: 'card', airline: 'avianca', haul: 'long', roundTrip: true, stops: 0,
           seat: 'none', bags: 1, cabin: false, seatPrice: null, bagPrice: null, cabinPrice: null,

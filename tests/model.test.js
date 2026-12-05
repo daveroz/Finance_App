@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const D = require('../js/data.js');
 const M = require('../js/model.js');
 
-const settings = { home: 'COP', cardFee: 2, cashFee: 3 };
+const settings = { home: 'COP', cardFee: 2 };
 // The workbook's EUR/COP (D5) and a USD rate for the airline estimates
 const table = { COP: 1, EUR: 4069, USD: 3900 };
 const rate = (a, b) => table[a] / table[b];
@@ -50,12 +50,13 @@ test('getting around and experiences convert at the market rate plus the card fe
   assert.equal(s.insurance.home, 405000);                   // I52
 });
 
-test('cash abroad carries the exchange spread instead of the card fee; local cash costs nothing extra', () => {
+test('cash abroad uses its own rate instead of the card fee; local cash costs nothing extra', () => {
   const t = workbookTrip();
+  t.cashRate = 4191;
   t.sections.transit.pay = 'cash';
   t.sections.insurance.pay = 'cash';
   const s = M.compute(t, settings, rate).sections;
-  close(s.transit.home, 940 * 1.03 * 4069, 0.5);
+  close(s.transit.home, 940 * 4191, 0.5);
   assert.equal(s.insurance.home, 405000);
 });
 
@@ -155,38 +156,58 @@ test('unknown rates give NaN rather than a wrong number', () => {
   assert.ok(Number.isNaN(r.sections.food.home));
 });
 
-test('cash: buying the trip currency at home costs one spread, taking dollars two in a row', () => {
-  const s = { home: 'COP', cardFee: 2, cashFee: 3, cashUsdFee: 1.5, cashAbroadFee: 4 };
+test('cash uses the exchange house rate typed for the trip, or the market until then', () => {
   const t = workbookTrip();
   t.sections.transit.pay = 'cash';
-  const direct = M.compute(t, s, rate).sections.transit;
-  close(direct.fee, 0.03, 1e-12);
-  close(direct.home, 940 * 4069 * 1.03, 1e-6);
+  const atMarket = M.compute(t, settings, rate);
+  assert.equal(atMarket.cash.set, false);
+  close(atMarket.sections.transit.home, 940 * 4069, 1e-6);      // no rate typed: the market's, no fee
+  close(atMarket.sections.transit.fee, 0, 1e-12);
 
-  t.cashVia = 'usd';
-  const r = M.compute(t, s, rate);
-  close(r.sections.transit.fee, 1.015 * 1.04 - 1, 1e-12);
-  close(r.sections.transit.home, 940 * 4069 * 1.015 * 1.04, 1e-6);
-  assert.equal(r.cashVia, 'usd');
-  assert.equal(r.payments.find((x) => x.pay === 'cash').via, 'usd');
-  // the route only touches cash: card sections keep the card fee
-  close(r.sections.food.fee, 0.02, 1e-12);
+  t.cashRate = 4200;                                            // the board: 1 EUR = 4,200 COP
+  const r = M.compute(t, settings, rate);
+  assert.equal(r.cash.set, true);
+  close(r.sections.transit.home, 940 * 4200, 1e-6);
+  close(r.sections.transit.fee, 4200 / 4069 - 1, 1e-12);        // shown as the cost over the market
+  close(r.payments.find((x) => x.pay === 'cash').cashRate, 4200, 1e-12);
+  close(r.sections.food.fee, 0.02, 1e-12);                      // card sections keep the card fee
 });
 
-test('cash route edge cases: dollar trips, dollar homes, home-currency trips, old saves', () => {
-  const s = { home: 'COP', cardFee: 2, cashFee: 3, cashUsdFee: 1.5, cashAbroadFee: 4 };
+test('cash via dollars: what a dollar costs at home over what it gets there', () => {
+  const t = workbookTrip();
+  t.sections.transit.pay = 'cash';
+  t.cashVia = 'usd';
+  t.cashRate = 9999;                                            // the other route's rate is ignored
+  t.usdRate = 3950;                                             // 1 USD at home = 3,950 COP
+  t.usdThere = 0.9;                                             // 1 USD there = 0.90 EUR
+  const r = M.compute(t, settings, rate);
+  assert.equal(r.cashVia, 'usd');
+  assert.equal(r.cash.set, true);
+  close(r.cash.rate, 3950 / 0.9, 1e-9);
+  close(r.sections.transit.home, 940 * 3950 / 0.9, 1e-6);
+  assert.equal(r.payments.find((x) => x.pay === 'cash').via, 'usd');
+  t.usdThere = null;                                            // one rate missing: the market's stands in
+  const half = M.compute(t, settings, rate).cash;
+  assert.equal(half.set, false);
+  close(half.rate, 3950 / (3900 / 4069), 1e-9);
+});
+
+test('cash route edge cases: dollar trips, dollar homes, home-currency trips', () => {
   const t = workbookTrip();
   t.cashVia = 'usd';
-  t.currency = 'USD';           // a dollar trip: buying dollars at home is all there is
-  assert.equal(M.cashRoute(t, s), 'local');
-  close(M.cashSpread(t, s), 0.015, 1e-12);
-  t.currency = 'EUR';           // home in dollars: only the spread there
-  close(M.cashSpread(t, Object.assign({}, s, { home: 'USD' })), 0.04, 1e-12);
-  t.currency = 'COP';           // home currency: no route, no fee
-  assert.equal(M.cashRoute(t, s), 'local');
+  t.currency = 'USD';                                           // a dollar trip: just buy dollars at home
+  assert.equal(M.cashRoute(t, settings), 'local');
+  t.cashRate = 3950;
+  close(M.cashOf(t, settings, rate).rate, 3950, 1e-12);
+  t.currency = 'EUR'; t.usdThere = 0.9;                         // home in dollars: only the rate there
+  const usdHome = { home: 'USD', cardFee: 2 };
+  const c = M.cashOf(t, usdHome, rate);
+  assert.equal(c.set, true);
+  close(c.rate, 1 / 0.9, 1e-12);
+  t.currency = 'COP';                                           // home currency: no exchange, no fee
+  assert.equal(M.cashRoute(t, settings), 'local');
   t.sections.transit.pay = 'cash';
-  assert.equal(M.compute(t, s, rate).sections.transit.fee, 0);
-  t.currency = 'EUR';           // settings saved before the dollar spreads existed use the defaults
-  close(M.cashSpread(t, { home: 'COP', cardFee: 2, cashFee: 3 }),
-    (1 + D.DEFAULT_SETTINGS.cashUsdFee / 100) * (1 + D.DEFAULT_SETTINGS.cashAbroadFee / 100) - 1, 1e-12);
+  const s = M.compute(t, settings, rate).sections.transit;
+  assert.equal(s.fee, 0);
+  assert.equal(s.cashRate, null);
 });

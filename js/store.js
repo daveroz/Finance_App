@@ -49,6 +49,8 @@
     trip.rateMode = oneOf(trip.rateMode, ['live', 'manual'], 'live');
     trip.manualRate = trip.manualRate > 0 ? +trip.manualRate : null;
     trip.cashVia = oneOf(trip.cashVia, ['local', 'usd'], 'local');
+    // the exchange houses' rates: a positive number, or null for the market's
+    for (const k of ['cashRate', 'usdRate', 'usdThere']) trip[k] = typeof trip[k] === 'number' && trip[k] > 0 ? trip[k] : null;
     for (const k of ['created', 'updated']) if (!Number.isFinite(trip[k])) trip[k] = Date.now();
     return trip;
   }
@@ -59,10 +61,10 @@
       if (s && Array.isArray(s.trips) && s.trips.length) {
         s.settings = Object.assign({}, D.DEFAULT_SETTINGS, s.settings || {});
         if (!isCode(s.settings.home)) s.settings.home = D.DEFAULT_SETTINGS.home;
-        for (const k of ['cardFee', 'cashFee', 'cashUsdFee', 'cashAbroadFee']) {
-          const v = s.settings[k];
-          if (!(typeof v === 'number' && v >= 0 && v < 100)) s.settings[k] = D.DEFAULT_SETTINGS[k];
-        }
+        const v = s.settings.cardFee;
+        if (!(typeof v === 'number' && v >= 0 && v < 100)) s.settings.cardFee = D.DEFAULT_SETTINGS.cardFee;
+        // cash spreads were settings once; cash now uses each trip's exchange rates
+        for (const k of ['cashFee', 'cashUsdFee', 'cashAbroadFee']) delete s.settings[k];
         s.trips.forEach((t) => repair(t, s.settings.home));
         if (!s.trips.some((t) => t.id === s.activeId)) s.activeId = s.trips[0].id;
         return s;

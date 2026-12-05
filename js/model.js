@@ -3,9 +3,9 @@
  *
  *   amount     = unit price x quantity, the quantity from who pays (the group, or each person) and how often
  *                (once, every day, every night: nights are days - 1), times a count
- *   in pesos   = local purchases as they are; foreign ones at the market rate plus the payment's cost: your
- *                bank's international card fee by card, the exchange house's spread in cash (two spreads when
- *                the cash goes as dollars and is changed there)
+ *   in pesos   = local purchases as they are; by card abroad, the market rate plus your bank's international
+ *                card fee; in cash abroad, the rate the exchange house quotes (or, for dollars changed there,
+ *                what a dollar costs at home over what it gets there)
  *   food       = its items plus service (the tab's 10% "Service Fee")
  *   flights    = fares plus the chosen airline's seat and bag fees; stays = nights plus the platform's cleaning,
  *                guest fee and taxes
@@ -30,13 +30,14 @@
     return sec.currency === 'foreign' ? trip.currency : settings.home;
   }
 
-  /** True when a section's purchases are in another currency than home (and so carry a card fee or spread). */
+  /** True when a section's purchases are in another currency than home (a card fee, or the exchange house's rate for cash). */
   function isForeign(sec, trip, settings) {
     return sectionCurrency(sec, trip, settings) !== settings.home;
   }
 
-  /** A fee setting as a fraction, the default when it was never set (older saves). */
+  /** The card fee setting as a fraction, the default when it was never set. */
   const feeOf = (settings, k) => num(settings[k] != null ? settings[k] : D.DEFAULT_SETTINGS[k]) / 100;
+  const pos = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : null);
 
   /**
    * How the trip's cash is bought: 'local' (its currency, from an exchange house at home) or 'usd' (dollars at
@@ -48,21 +49,30 @@
   }
 
   /**
-   * The cash spread, as a fraction. Buying the trip's currency at home costs one spread (dollars have their own,
-   * usually lower). Taking dollars costs two, one after the other: the spread on buying dollars at home (none when
-   * home is dollars) and the spread an exchange house there keeps when it changes them, so (1 + a)(1 + b) - 1.
+   * What cash costs, from the rates the exchange houses quote, as typed for the trip:
+   *   local: cashRate  = home currency for 1 of the trip's (what the exchange house at home sells it for)
+   *   usd:   usdRate   = home currency for 1 dollar at home (none needed when home is dollars), and
+   *          usdThere  = the trip's currency an exchange house there gives for 1 dollar
+   * so 1 of the trip's currency costs cashRate, or usdRate / usdThere. A rate not typed yet is the market's
+   * (`rate`), and `set` says whether every rate the route needs was typed.
    */
-  function cashSpread(trip, settings, route) {
-    const usdAtHome = settings.home === 'USD' ? 0 : feeOf(settings, 'cashUsdFee');
-    if (trip.currency === 'USD') return usdAtHome;
-    if ((route || cashRoute(trip, settings)) !== 'usd') return feeOf(settings, 'cashFee');
-    return (1 + usdAtHome) * (1 + feeOf(settings, 'cashAbroadFee')) - 1;
+  function cashOf(trip, settings, rate) {
+    const home = settings.home, cur = trip.currency, route = cashRoute(trip, settings);
+    const market = rate(cur, home);
+    if (route === 'usd') {
+      const usdHome = home === 'USD' ? 1 : pos(trip.usdRate) || rate('USD', home);
+      const there = pos(trip.usdThere) || rate('USD', cur);
+      return { route, market, usdHome, there, rate: usdHome / there,
+        set: (home === 'USD' || pos(trip.usdRate) != null) && pos(trip.usdThere) != null };
+    }
+    const own = pos(trip.cashRate);
+    return { route, market, rate: own || market, set: own != null };
   }
 
-  /** The cost of paying, as a fraction: none at home; card fee or cash spread abroad. */
+  /** The card fee as a fraction: none at home, the bank's fee abroad. (Cash has no fee: it has its own rate.) */
   function payFee(sec, trip, settings) {
-    if (!isForeign(sec, trip, settings)) return 0;
-    return sec.pay === 'cash' ? cashSpread(trip, settings) : feeOf(settings, 'cardFee');
+    if (!isForeign(sec, trip, settings) || sec.pay === 'cash') return 0;
+    return feeOf(settings, 'cardFee');
   }
 
   function airlineOf(sec) {
@@ -133,8 +143,7 @@
   }
 
   /**
-   * Everything about a trip, from its inputs, the settings ({home, cardFee, cashFee, cashUsdFee, cashAbroadFee}) and
-   * rate(from, to), which gives
+   * Everything about a trip, from its inputs, the settings ({home, cardFee}) and rate(from, to), which gives
    * units of `to` per one `from` (NaN when unknown). Amounts are in each section's currency until `home`.
    */
   function compute(trip, settings, rateFn) {
@@ -150,6 +159,7 @@
       return rateFn(from, to);
     };
 
+    const cash = cashOf(trip, settings, rate);
     const sections = {};
     let totalHome = 0;
     for (const cat of D.CATEGORIES) {
@@ -170,12 +180,14 @@
         rows.push({ key: 'service', kind: 'foodService', name: 'Service and tips', pct, amount: base * pct / 100, est: false });
       }
       const subtotal = rows.reduce((s, r) => s + r.amount, 0);
-      const fee = payFee(sec, trip, settings);
       const toHome = rate(cur, home);
       const market = subtotal * toHome; // at the market rate
-      const inHome = market * (1 + fee);
-      sections[cat.id] = { id: cat.id, cat, cur, rows, subtotal, fee, rate: toHome, market, feeHome: market * fee, home: inHome,
-        foreign: cur !== home, pay: sec.pay };
+      const cashAbroad = cur !== home && sec.pay === 'cash';
+      // cash at the exchange house's rate; card at the market plus the bank's fee. `fee` is the cost over the market
+      const fee = cashAbroad ? (toHome > 0 ? cash.rate / toHome - 1 : 0) : payFee(sec, trip, settings);
+      const inHome = cashAbroad ? subtotal * cash.rate : market * (1 + fee);
+      sections[cat.id] = { id: cat.id, cat, cur, rows, subtotal, fee, rate: toHome, market, feeHome: inHome - market, home: inHome,
+        foreign: cur !== home, pay: sec.pay, cashRate: cashAbroad ? cash.rate : null };
       totalHome += inHome;
     }
 
@@ -188,14 +200,14 @@
       const s = sections[c.id];
       if (!(s.subtotal > 0)) continue;
       let p = payments.find((x) => x.pay === s.pay && x.cur === s.cur);
-      if (!p) payments.push(p = { pay: s.pay, cur: s.cur, amount: 0, home: 0, fee: s.fee,
-        via: s.pay === 'cash' && s.foreign ? cashRoute(trip, settings) : null });
+      if (!p) payments.push(p = { pay: s.pay, cur: s.cur, amount: 0, home: 0, fee: s.fee, cashRate: s.cashRate,
+        via: s.pay === 'cash' && s.foreign ? cash.route : null });
       p.amount += s.subtotal;
       p.home += s.home;
     }
 
     const people = Math.max(0, trip.people || 0), days = Math.max(0, trip.days || 0);
-    return { sections, totalHome, shares, payments, people, days, nights: nightsOf(trip), cashVia: cashRoute(trip, settings),
+    return { sections, totalHome, shares, payments, people, days, nights: nightsOf(trip), cash, cashVia: cash.route,
       perPerson: people ? totalHome / people : 0, perDay: days ? totalHome / days : 0, rate };
   }
 
@@ -217,6 +229,6 @@
   }
 
   root.TripModel = { compute, quantity, waffle, nightsOf, stayNights, airlineOf, airlineFee, sectionCurrency, isForeign, payFee,
-    cashRoute, cashSpread };
+    cashRoute, cashOf };
   if (typeof module !== 'undefined') module.exports = root.TripModel;
 })(typeof window !== 'undefined' ? window : globalThis);
