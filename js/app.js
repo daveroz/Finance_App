@@ -839,10 +839,16 @@
         return;
       }
       case 'export': {
+        const name = `trips-${new Date().toISOString().slice(0, 10)}.json`;
+        if (window.TripAndroid) { // the Android app saves through the system's file picker
+          window.TripAndroid.save(name, S.exportJSON());
+          react('approve', 1500);
+          return;
+        }
         const blob = new Blob([S.exportJSON()], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
-        link.href = url; link.download = `trips-${new Date().toISOString().slice(0, 10)}.json`;
+        link.href = url; link.download = name;
         document.body.appendChild(link); link.click(); link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 2000);
         react('approve', 1500);
@@ -989,8 +995,14 @@
   render();
   requestAnimationFrame(() => react('happy', 1500));
   R.refresh(home(), liveCurrencies(), false);
-  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !window.TripAndroid) {
     navigator.serviceWorker.register('sw.js').catch(() => { /* offline support is a bonus */ });
   }
-  window.TripApp = { render, ui };
+  /** The Android back button: closes the dialog, then returns to the plan; false when there is nothing to undo. */
+  function back() {
+    if (ui.dialog) { closeDialog(); return true; }
+    if (ui.tab !== 'plan') { act({ dataset: { act: 'tab', tab: 'plan' } }); return true; }
+    return false;
+  }
+  window.TripApp = { render, ui, back };
 })();

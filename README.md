@@ -22,6 +22,40 @@ browser's menu.
 npm test           # the calculation tests (node --test), no dependencies
 ```
 
+## The Android app
+
+`android/` wraps the planner in an APK, the same way Worldly is built. GitHub Actions builds it on every push
+(`.github/workflows/build.yml`). The newest signed build is always at:
+
+https://github.com/daveroz/Finance_App/releases/download/latest/TripPlanner.apk
+
+Each run's APK is also attached to the run in the Actions tab.
+
+- The planner's files are bundled into the APK, so it works offline and only goes online for rates and flags.
+- Wise's live rate works in the app (Android fetches it, so the browser's CORS block doesn't apply).
+- Export opens Android's "save as" screen, and import opens the file picker.
+- Back closes a dialog, then returns to the plan.
+- Every build's version number is the Actions run number, so each build is newer than the last.
+
+### Signing, so updates install over each other
+
+Android only installs an update that is signed with the same key as the version already on the phone. Builds are
+signed with one fixed key, kept in four repository secrets (Settings → Secrets and variables → Actions):
+
+| Secret                      | Holds                                              |
+|-----------------------------|----------------------------------------------------|
+| `SIGNING_KEYSTORE_BASE64`   | the keystore file, base64-encoded (`base64 -w0`)   |
+| `SIGNING_KEYSTORE_PASSWORD` | the keystore's password                            |
+| `SIGNING_KEY_ALIAS`         | the key's alias (`tripplanner`)                    |
+| `SIGNING_KEY_PASSWORD`      | the key's password (the same as the keystore's)    |
+
+Without them, builds are signed with a throwaway key, can't install over an existing copy, and aren't published to
+the `latest` release. Keep your own copy of the keystore and its password: GitHub never shows a secret again, and
+without the key no future build can update the app on your phone. Never commit the keystore; this repository is
+public, and `.gitignore` keeps `*.keystore` out.
+
+Each run's summary prints the APK's signing certificate (SHA-256), so you can check that it's your key.
+
 ## What it does
 
 - **Top of the plan:** the trip total, which you can flip between your currency and the trip's, plus a person and a
@@ -99,8 +133,8 @@ Widget-App):
 3. **open.er-api.com**.
 
 The table is cached for an hour. Until the first answer arrives, the planner uses Worldly's built-in rates, so it
-works offline. Wise usually refuses requests from a web page (CORS), so the daily table is the source you will
-normally see.
+works offline. In a browser, Wise usually refuses requests from a web page (CORS), so the daily table is the source
+you will normally see. The Android app gets Wise's live rate.
 
 ## Nova
 
@@ -134,6 +168,8 @@ js/store.js            saved trips and settings, backup import and export
 js/morph.js            patches the page in place so controls animate instead of jumping
 js/app.js              rendering and interaction
 js/icons-extra.js      extra glyphs drawn in Nova's icon style
+android/               the Android app: a full-screen web view over the bundled planner (MainActivity.java)
+.github/workflows/     builds, signs and publishes the APK
 tests/model.test.js    workbook parity and calculation tests
 sw.js, manifest.webmanifest, assets/   offline cache and app icons
 ```

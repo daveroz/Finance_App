@@ -1,0 +1,63 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The planner itself is the web app at the root of the repository. Each build copies it into the APK's assets,
+// so the app is the same planner, works offline and needs no server.
+def webRoot = rootProject.file('..')
+def webOut = layout.buildDirectory.dir('generated/web').get().asFile
+project.sync {
+    from(webRoot) {
+        include 'index.html', 'manifest.webmanifest', 'css/**', 'js/**', 'fonts/**', 'vendor/**', 'assets/**'
+    }
+    into webOut
+}
+
+// GitHub Actions numbers its runs, so every build it makes has a higher version than the last and installs over it
+def build = Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+
+android {
+    namespace 'app.tripplanner'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.tripplanner'
+        minSdk 26
+        targetSdk 34
+        versionCode build
+        versionName "1.0.$build"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += [webOut]
+        }
+    }
+
+    // Every build must be signed with the same key, or Android refuses to install it over the last one ("package
+    // conflicts with an existing package"). GitHub Actions passes that key in SIGNING_KEYSTORE_FILE (from the
+    // SIGNING_KEYSTORE_BASE64 repository secret); without it, builds fall back to the build machine's debug key.
+    def keystore = System.getenv('SIGNING_KEYSTORE_FILE')
+    signingConfigs {
+        if (keystore) {
+            fixed {
+                storeFile file(keystore)
+                storePassword System.getenv('SIGNING_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('SIGNING_KEY_ALIAS') ?: 'tripplanner'
+                keyPassword System.getenv('SIGNING_KEY_PASSWORD') ?: System.getenv('SIGNING_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystore ? signingConfigs.fixed : signingConfigs.debug
+        }
+    }
+}
