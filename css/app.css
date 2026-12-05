@@ -1,6 +1,6 @@
 /*
  * The trip planner on Nova (vendor/nova/tokens/nova.css, untouched): the phone page at its real size, on the web.
- * Everything here uses Nova's tokens; nothing adds a colour of its own except the waffle's lamps: six hues, one a
+ * Everything here uses Nova's tokens; nothing adds a colour of its own except the chart's: six hues, one a
  * category, so each one reads at a glance.
  */
 
@@ -16,7 +16,7 @@
   --inset-bottom: max(8px, env(safe-area-inset-bottom));
   --col: 440px;
   --font: 'Futura 100 Installed', 'Jost', 'Futura', 'Century Gothic', system-ui, sans-serif;
-  /* the waffle's lamps, one hue a category (js/data.js LAMPS): blue, magenta, yellow, violet, aqua, orange */
+  /* the chart's colours, one hue a category (js/data.js LAMPS): blue, magenta, yellow, violet, aqua, orange */
   --lamp-0: #4A9FEC; --lamp-1: #E65595; --lamp-2: #C99417; --lamp-3: #9584EE; --lamp-4: #16AD8E; --lamp-5: #E8702F;
 }
 
@@ -46,7 +46,6 @@ button { -webkit-tap-highlight-color: transparent; }
   .col.side { display: block; position: sticky; top: 0; align-self: start; max-height: calc(100vh / 1.18); overflow-y: auto; scrollbar-width: none; }
   .col.side::-webkit-scrollbar { display: none; }
   .tabbar .tab-summary { display: none; }
-  .side .waffle { max-width: 300px; margin-inline: auto; }
 }
 
 /* ------------------------------------------------------------------ the head */
@@ -109,6 +108,12 @@ button { -webkit-tap-highlight-color: transparent; }
 .btn.step .icon { width: 17px; height: 17px; }
 .btn.step:disabled { opacity: 0.4; cursor: default; }
 button.fact { cursor: pointer; border-radius: 14px; }
+/* the trip currency is a choice, so it carries a button like the steppers beside it; the whole column opens the list */
+.facts .steps, .cur-btn { margin-top: auto; }
+.cur-btn { min-height: 38px; height: 38px; padding: 0 13px 0 16px; gap: 6px; border-radius: 19px; font-size: 9.2px; pointer-events: none; }
+.cur-btn .icon.down { width: 13px; height: 13px; transform: rotate(90deg); color: var(--off); }
+button.cur-fact:active .cur-btn { --fill: color-mix(in srgb, var(--light-dark-fill) 94%, #fff); }
+button.cur-fact:focus-visible { outline: 1px solid rgb(var(--light-key-rgb) / 0.6); outline-offset: -4px; }
 button.fact .fact-val .chev { width: 14px; height: 14px; color: var(--off); }
 
 /* ------------------------------------------------------------------ a section of the plan */
@@ -151,32 +156,46 @@ button.st-explain:focus-visible { outline: 1px solid rgb(var(--light-key-rgb) / 
 .flag b { font: 700 calc(var(--s) * 0.32)/1 var(--font); letter-spacing: 0.04em; color: var(--text-soft); }
 .flag img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; margin: 0; }
 
-/* ------------------------------------------------------------------ the waffle: a wall of lamps, one hue a category */
-.sum-card { padding: 18px; }
-.sum-top { display: flex; align-items: baseline; gap: 8px; margin-bottom: 16px; }
-.sum-top .lbl { flex: 1; }
-.sum-top .chrome { font-size: 23px; padding-bottom: 2px; }
-.waffle { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3.5px; aspect-ratio: 1; touch-action: manipulation; }
-.lamp { position: relative; border: 0; padding: 0; border-radius: 3.5px; background: rgb(var(--ice-rgb) / 0.045); cursor: pointer;
-  transition: opacity 200ms var(--ease-decel), filter 200ms var(--ease-decel); }
-/* a lit lamp: its body in its category's hue, a faint hot core, a small bloom that stays inside the 3.5 px gap */
-.lamp[data-c] { background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / 0.14), transparent 58%), var(--c);
-  box-shadow: 0 0 4px -1px color-mix(in srgb, var(--c) 40%, transparent); }
-.waffle.isolate .lamp[data-c]:not(.lit) { opacity: 0.13; box-shadow: none; }
-.waffle.isolate .lamp.lit { filter: brightness(1.08); }
-.readout { display: flex; align-items: baseline; gap: 8px; min-height: 30px; margin-top: 14px; padding: 0 2px; }
-.readout .name { flex: 1; font: 500 12.3px/1.25 var(--font); color: var(--text); }
-.readout .name.hint-text { color: var(--dim); font-size: 9.6px; }
-.readout .value { font: 500 10.8px/1 var(--font); color: var(--text-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.swatch { width: 14px; height: 14px; flex: none; border-radius: 3.5px; margin: 0 4px;
-  background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / 0.14), transparent 58%), var(--c); }
+/* ------------------------------------------------------------------ the donut: one hue a category */
+/* a thick ring on the card's glass, the gaps between slices in the glass itself; shares on small glass discs; the
+   total in the middle inside a ring of dots; a chosen slice stands out and the rest dim */
+.sum-card { padding: 18px 18px 16px; }
+.donut-wrap { position: relative; width: min(100%, 300px); margin: 0 auto; aspect-ratio: 1; touch-action: manipulation;
+  container-type: inline-size; }
+.donut { display: block; width: 100%; height: 100%; overflow: visible; }
+.dn-track { fill: none; stroke: rgb(var(--ice-rgb) / 0.045); }
+.dn-slice { fill: var(--c); stroke: var(--c); stroke-width: 2; stroke-linejoin: round; cursor: pointer;
+  transition: opacity 220ms var(--ease-decel), filter 220ms var(--ease-decel); }
+.dn-slice.on { filter: drop-shadow(0 0 7px color-mix(in srgb, var(--c) 45%, transparent)) brightness(1.06); }
+.donut.isolate .dn-slice:not(.on) { opacity: 0.2; }
+.dn-sheen { pointer-events: none; }
+.donut.isolate .dn-sheen { opacity: 0.5; }
+.dn-dots { fill: none; stroke: rgb(var(--ice-rgb) / 0.22); stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 0 4.6; }
+.dn-badge { pointer-events: none; transition: opacity 220ms var(--ease-decel); }
+.dn-badge circle { fill: var(--disc); stroke: rgb(var(--ice-rgb) / 0.22); stroke-width: 0.9; filter: drop-shadow(0 1.5px 2.5px rgb(0 0 0 / 0.5)); }
+.dn-badge text { fill: var(--text); font: 600 8.6px var(--font); text-anchor: middle; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
+.dn-badge.off { opacity: 0.25; }
+.donut-mid { position: absolute; inset: 27%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 5px; text-align: center; pointer-events: none; }
+.donut-mid .lbl { font-size: 8px; letter-spacing: 0.2em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.donut-mid .mid-fig { font-weight: 500; line-height: 1.05; white-space: nowrap; padding-bottom: 2px; }
+.donut-mid .mid-note { font: 500 9.2px/1.35 var(--font); color: var(--muted); }
+/* the key under the ring, as in a chart legend: a dot of each colour and its name; it isolates like the slices */
+.dn-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin-top: 14px; }
+.dn-key { all: unset; display: inline-flex; align-items: center; gap: 7px; padding: 5px 2px; cursor: pointer;
+  font: 500 9.6px/1 var(--font); color: var(--muted); -webkit-tap-highlight-color: transparent; transition: color 200ms var(--ease-decel); }
+.dn-key .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.dn-key.on { color: var(--text); }
+.dn-key.none { opacity: 0.45; }
+.dn-key:focus-visible { outline: 1px solid rgb(var(--light-key-rgb) / 0.6); outline-offset: 2px; border-radius: 6px; }
+.swatch { width: 12px; height: 12px; flex: none; border-radius: 50%; margin: 0 5px;
+  background: radial-gradient(circle at 40% 35%, rgb(255 255 255 / 0.2), transparent 60%), var(--c); }
 .swatch.empty { background: rgb(var(--ice-rgb) / 0.08); }
 .legend .row[aria-pressed='true'] { background: rgb(var(--ice-rgb) / 0.04); }
 
-/* the mini waffle on a trip's tile */
-.mini { display: grid; grid-template-columns: repeat(10, 1fr); gap: 1.6px; width: 66px; height: 66px; flex: none; }
-.mini i { border-radius: 1.4px; background: rgb(var(--ice-rgb) / 0.06); }
-.mini i[style] { background: var(--c); }
+/* the small donut on a trip's tile */
+.mini { width: 66px; height: 66px; flex: none; }
+.mini .dn-slice { cursor: default; stroke-width: 0; }
 
 /* ------------------------------------------------------------------ stat tiles */
 .tiles.stats .tile { min-height: 112px; }
@@ -254,6 +273,13 @@ button.st-explain:focus-visible { outline: 1px solid rgb(var(--light-key-rgb) / 
 .explain { display: grid; gap: 8px; }
 .explain .ex { padding: 12px 14px 13px; border-radius: 16px; background: var(--track); box-shadow: inset 0 0 0 1px rgb(var(--ice-rgb) / 0.05); }
 .explain .ex.on { box-shadow: inset 0 0 0 1px rgb(var(--light-key-rgb) / 0.32); }
+/* the cash route: which money this trip's cash is bought in; the lit estimate line is that route */
+.route-wrap { margin: 0 0 var(--gap); }
+.layer .route-wrap { margin: 12px 0 0; }
+.estimates .row.on .name { color: var(--light-hot); }
+.estimates .row.on .value { color: var(--text); text-shadow: 0 0 10px rgb(var(--light-key-rgb) / 0.45); }
+.estimates .row.on::after { content: ''; position: absolute; left: 4px; top: 12px; bottom: 12px; width: 2px; border-radius: 2px;
+  background: var(--light-key); box-shadow: 0 0 6px rgb(var(--light-key-rgb) / 0.7); }
 .explain .lbl { display: flex; align-items: center; gap: 7px; margin-bottom: 7px; color: var(--text-soft); }
 .explain .lbl .icon { width: 15px; height: 15px; color: var(--text-soft); }
 .explain p { margin: 0; font: 500 10.4px/1.5 var(--font); color: var(--muted); }
@@ -278,7 +304,7 @@ button.st-explain:focus-visible { outline: 1px solid rgb(var(--light-key-rgb) / 
 .tabbar-inner { display: flex; width: 100%; max-width: 560px; margin: 0 auto; }
 
 @media (prefers-reduced-motion: reduce) {
-  .lamp, .layer .dim, .layer .dialog { transition: none; animation: none; }
+  .dn-slice, .dn-badge, .layer .dim, .layer .dialog { transition: none; animation: none; }
   .pill.working .icon { animation: none; }
 }
 @media print {

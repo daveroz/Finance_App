@@ -71,16 +71,22 @@ Each run's summary prints the APK's signing certificate (SHA-256), so you can ch
 
 - **Top of the plan:** a row of your saved trips. Tap one to switch to it, or tap + to start a new one. Below it are
   the trip total, which you can flip between your currency and the trip's, plus a person and a day. Then come people
-  and days (with steppers) and the trip currency with today's rate.
+  and days (with steppers) and the trip currency with today's rate. Tap the currency, or its **Change** button, to pick
+  another.
 - **Six sections**, each with a subtotal and two segmented controls:
   - **Currency:** your money or theirs. Switching converts the prices already typed, so the total moves only by the fee.
-  - **Card or cash:** foreign card purchases add the card fee (default 2%). Foreign cash adds the cash spread
-    (default 3%). Both are set on the Rates page. Payments in your own currency carry no fee.
+  - **Card or cash:** foreign card purchases add the card fee (default 2%). Foreign cash adds the cash spread. Payments
+    in your own currency carry no fee.
+  - **How you get the cash**, for each trip (Rates page, or the fee explanation): buy the trip's currency at home
+    (one spread, default 3%), or take dollars and change them there. Dollars mean two conversions, so two spreads
+    one after the other: buying dollars at home (default 2%), then changing them there (default 3%), which comes to
+    5.06%. The summary then says how many dollars to take. A dollar trip needs no choice: it's one spread, on dollars.
   - **What the fees mean:** tap a section's fee note (or "What are these fees?" on the Rates page) for a plain
     explanation, with today's rate by card and in cash. The **cash spread** is the gap between the market rate and
     the rate an exchange house sells you cash at, which it keeps as its margin: about 1–3% at a good exchange house or
     bank, and 5–10% or more at airports and hotels. The **card fee** is your bank's foreign transaction fee on top of
-    about the market rate.
+    about the market rate. For cash, the explanation sets both routes side by side with today's rate, so you can see
+    which is cheaper for the trip.
 - **Flights:** pick an airline (29 carriers) and set short- or long-haul, one way or round trip, and stops. Seats are
   estimated per flight (every take-off), checked bags per direction, and a cabin bag only where the airline charges
   for one. Every estimate can be replaced with the price you actually see.
@@ -88,10 +94,12 @@ Each run's summary prints the APK's signing certificate (SHA-256), so you can ch
   optional city tax per person per night.
 - **Trips:** save as many as you like, duplicate one to compare versions, and export or import a JSON backup. Trips
   are kept in this browser (localStorage).
-- **Summary:** a 10 × 10 waffle where each lamp is 1% of the trip. Tap a lamp or a category to light only its lamps.
-  The category list below it is the table view, with totals and per-person figures.
-- **Rates:** your home currency, the rate source and its age, the card and cash fees, and a manual rate for when you
-  already know the rate you will get.
+- **Summary:** a donut of the trip's costs, one slice a category, clockwise from the top. Each slice carries its share
+  in a badge, and the trip total sits in the middle. Tap a slice, or a category in the legend, to lift it out, dim the
+  rest and show its amount in the middle. The category list below it is the table view, with totals and per-person
+  figures. Each saved trip shows a small donut on its tile.
+- **Rates:** your home currency, the rate source and its age, the card fee, how the trip's cash is bought and its
+  spreads, and a manual rate for when you already know the rate you will get.
 
 ## The sections
 
@@ -120,6 +128,8 @@ The sheet's lodging cleaning (2% a night) and taxes (4% a night) are replaced by
 ```
 quantity  = count × (people, if it is for each person) × (days | nights = days − 1 | once)
 in home   = price × quantity × rate × (1 + card fee or cash spread)    (no fee when paid in your own currency)
+cash spread, trip currency bought at home = its spread
+cash spread, dollars changed there        = (1 + spread on dollars at home) × (1 + spread there) − 1
 ```
 
 - **Food & drink** adds a service charge (default 10%) on top.
@@ -166,11 +176,14 @@ it:
 Some choices follow Nova's rules:
 
 - **Segmented controls, not switches:** each control states both of its choices, the way Nova's switches do.
-- **The waffle's colours:** each category has its own hue (blue, magenta, yellow, violet, aqua, orange), the one
-  place the planner adds colours to Nova. Nova's green and amber are left out, because they are its status signals.
-  The hues were checked on the glass for colour-blind separation, and are ordered so the two pairs that look alike to
-  colour-blind eyes sit three places apart. Each lamp is also named in the readout and the legend, so colour is never
-  the only label.
+- **The donut, in Nova's terms:** thick slices on the navy glass with even gaps between them, a soft sheen across the
+  ring, a dotted inner circle, shares in small glass discs with icy rims, and the total in chrome in the middle. The
+  chosen slice is lifted out of the ring and glows, while the others dim, the way Nova lights one thing at a time.
+- **The chart's colours:** each category has its own hue (blue, magenta, yellow, violet, aqua, orange), the one place
+  the planner adds colours to Nova. Nova's green and amber are left out, because they are its status signals. The
+  hues were checked on the glass for colour-blind separation, and are ordered so the two pairs that look alike to
+  colour-blind eyes sit three places apart. Each slice is also named in the legend and the list below, so colour is
+  never the only label.
 
 The font is Futura 100 when it is installed on the device, and otherwise Jost (bundled, SIL OFL; see
 `fonts/JOST-OFL.txt`). Futura 100 is not redistributed.
@@ -181,7 +194,7 @@ The font is Futura 100 when it is installed on the device, and otherwise Jost (b
 index.html             the shell: pages, tab bar, dialog layer
 css/app.css            the planner's parts, on top of vendor/nova/tokens/nova.css
 js/data.js             sections, currencies, seed rates, airlines, stay platforms, the sample trip
-js/model.js            the calculation: lines, subtotals, fees, totals, waffle cells
+js/model.js            the calculation: lines, subtotals, fees and cash routes, totals, the donut's shares
 js/rates.js            the rate chain and its cache
 js/store.js            saved trips and settings, backup import and export
 js/morph.js            patches the page in place so controls animate instead of jumping

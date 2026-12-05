@@ -48,6 +48,7 @@
     if (!isCode(trip.currency)) trip.currency = base.currency;
     trip.rateMode = oneOf(trip.rateMode, ['live', 'manual'], 'live');
     trip.manualRate = trip.manualRate > 0 ? +trip.manualRate : null;
+    trip.cashVia = oneOf(trip.cashVia, ['local', 'usd'], 'local');
     for (const k of ['created', 'updated']) if (!Number.isFinite(trip[k])) trip[k] = Date.now();
     return trip;
   }
@@ -58,6 +59,10 @@
       if (s && Array.isArray(s.trips) && s.trips.length) {
         s.settings = Object.assign({}, D.DEFAULT_SETTINGS, s.settings || {});
         if (!isCode(s.settings.home)) s.settings.home = D.DEFAULT_SETTINGS.home;
+        for (const k of ['cardFee', 'cashFee', 'cashUsdFee', 'cashAbroadFee']) {
+          const v = s.settings[k];
+          if (!(typeof v === 'number' && v >= 0 && v < 100)) s.settings[k] = D.DEFAULT_SETTINGS[k];
+        }
         s.trips.forEach((t) => repair(t, s.settings.home));
         if (!s.trips.some((t) => t.id === s.activeId)) s.activeId = s.trips[0].id;
         return s;

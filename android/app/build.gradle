@@ -42,14 +42,16 @@ android {
     // Every build must be signed with the same key, or Android refuses to install it over the last one ("package
     // conflicts with an existing package"). GitHub Actions passes that key in SIGNING_KEYSTORE_FILE (from the
     // SIGNING_KEYSTORE_BASE64 repository secret); without it, builds fall back to the build machine's debug key.
+    // Spaces or line breaks pasted along with a secret are dropped (the generated passwords have none).
     def keystore = System.getenv('SIGNING_KEYSTORE_FILE')
+    def secret = { String name -> (System.getenv(name) ?: '').replaceAll('\\s', '') ?: null }
     signingConfigs {
         if (keystore) {
             fixed {
                 storeFile file(keystore)
-                storePassword System.getenv('SIGNING_KEYSTORE_PASSWORD')
-                keyAlias System.getenv('SIGNING_KEY_ALIAS') ?: 'tripplanner'
-                keyPassword System.getenv('SIGNING_KEY_PASSWORD') ?: System.getenv('SIGNING_KEYSTORE_PASSWORD')
+                storePassword secret('SIGNING_KEYSTORE_PASSWORD')
+                keyAlias secret('SIGNING_KEY_ALIAS') ?: 'tripplanner'
+                keyPassword secret('SIGNING_KEY_PASSWORD') ?: secret('SIGNING_KEYSTORE_PASSWORD')
             }
         }
     }

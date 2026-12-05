@@ -131,7 +131,7 @@ test('payments group by card or cash and currency', () => {
   assert.ok(p.find((x) => x.pay === 'card' && x.cur === 'COP'));
 });
 
-test('waffle: lamps always add up to 100 and follow the shares', () => {
+test('donut percents (largest remainder) always add up to 100 and follow the shares', () => {
   const counts = M.waffle([{ home: 1 }, { home: 1 }, { home: 1 }]);
   assert.equal(counts.reduce((a, b) => a + b, 0), 100);
   assert.deepEqual(counts, [34, 33, 33]);
@@ -153,4 +153,40 @@ test('unknown rates give NaN rather than a wrong number', () => {
   t.currency = 'JPY';
   const r = M.compute(t, settings, (a, b) => (a === b ? 1 : (table[a] / table[b])));
   assert.ok(Number.isNaN(r.sections.food.home));
+});
+
+test('cash: buying the trip currency at home costs one spread, taking dollars two in a row', () => {
+  const s = { home: 'COP', cardFee: 2, cashFee: 3, cashUsdFee: 1.5, cashAbroadFee: 4 };
+  const t = workbookTrip();
+  t.sections.transit.pay = 'cash';
+  const direct = M.compute(t, s, rate).sections.transit;
+  close(direct.fee, 0.03, 1e-12);
+  close(direct.home, 940 * 4069 * 1.03, 1e-6);
+
+  t.cashVia = 'usd';
+  const r = M.compute(t, s, rate);
+  close(r.sections.transit.fee, 1.015 * 1.04 - 1, 1e-12);
+  close(r.sections.transit.home, 940 * 4069 * 1.015 * 1.04, 1e-6);
+  assert.equal(r.cashVia, 'usd');
+  assert.equal(r.payments.find((x) => x.pay === 'cash').via, 'usd');
+  // the route only touches cash: card sections keep the card fee
+  close(r.sections.food.fee, 0.02, 1e-12);
+});
+
+test('cash route edge cases: dollar trips, dollar homes, home-currency trips, old saves', () => {
+  const s = { home: 'COP', cardFee: 2, cashFee: 3, cashUsdFee: 1.5, cashAbroadFee: 4 };
+  const t = workbookTrip();
+  t.cashVia = 'usd';
+  t.currency = 'USD';           // a dollar trip: buying dollars at home is all there is
+  assert.equal(M.cashRoute(t, s), 'local');
+  close(M.cashSpread(t, s), 0.015, 1e-12);
+  t.currency = 'EUR';           // home in dollars: only the spread there
+  close(M.cashSpread(t, Object.assign({}, s, { home: 'USD' })), 0.04, 1e-12);
+  t.currency = 'COP';           // home currency: no route, no fee
+  assert.equal(M.cashRoute(t, s), 'local');
+  t.sections.transit.pay = 'cash';
+  assert.equal(M.compute(t, s, rate).sections.transit.fee, 0);
+  t.currency = 'EUR';           // settings saved before the dollar spreads existed use the defaults
+  close(M.cashSpread(t, { home: 'COP', cardFee: 2, cashFee: 3 }),
+    (1 + D.DEFAULT_SETTINGS.cashUsdFee / 100) * (1 + D.DEFAULT_SETTINGS.cashAbroadFee / 100) - 1, 1e-12);
 });

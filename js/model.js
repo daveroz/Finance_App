@@ -4,7 +4,8 @@
  *   amount     = unit price x quantity, the quantity from who pays (the group, or each person) and how often
  *                (once, every day, every night: nights are days - 1), times a count
  *   in pesos   = local purchases as they are; foreign ones at the market rate plus the payment's cost: your
- *                bank's international card fee by card, the exchange house's spread in cash
+ *                bank's international card fee by card, the exchange house's spread in cash (two spreads when
+ *                the cash goes as dollars and is changed there)
  *   food       = its items plus service (the tab's 10% "Service Fee")
  *   flights    = fares plus the chosen airline's seat and bag fees; stays = nights plus the platform's cleaning,
  *                guest fee and taxes
@@ -34,10 +35,34 @@
     return sectionCurrency(sec, trip, settings) !== settings.home;
   }
 
+  /** A fee setting as a fraction, the default when it was never set (older saves). */
+  const feeOf = (settings, k) => num(settings[k] != null ? settings[k] : D.DEFAULT_SETTINGS[k]) / 100;
+
+  /**
+   * How the trip's cash is bought: 'local' (its currency, from an exchange house at home) or 'usd' (dollars at
+   * home, changed into its currency there). Dollars only make a difference when the trip's currency isn't one of
+   * them already and isn't home.
+   */
+  function cashRoute(trip, settings) {
+    return trip.cashVia === 'usd' && trip.currency !== 'USD' && trip.currency !== settings.home ? 'usd' : 'local';
+  }
+
+  /**
+   * The cash spread, as a fraction. Buying the trip's currency at home costs one spread (dollars have their own,
+   * usually lower). Taking dollars costs two, one after the other: the spread on buying dollars at home (none when
+   * home is dollars) and the spread an exchange house there keeps when it changes them, so (1 + a)(1 + b) - 1.
+   */
+  function cashSpread(trip, settings, route) {
+    const usdAtHome = settings.home === 'USD' ? 0 : feeOf(settings, 'cashUsdFee');
+    if (trip.currency === 'USD') return usdAtHome;
+    if ((route || cashRoute(trip, settings)) !== 'usd') return feeOf(settings, 'cashFee');
+    return (1 + usdAtHome) * (1 + feeOf(settings, 'cashAbroadFee')) - 1;
+  }
+
   /** The cost of paying, as a fraction: none at home; card fee or cash spread abroad. */
   function payFee(sec, trip, settings) {
     if (!isForeign(sec, trip, settings)) return 0;
-    return (sec.pay === 'cash' ? num(settings.cashFee) : num(settings.cardFee)) / 100;
+    return sec.pay === 'cash' ? cashSpread(trip, settings) : feeOf(settings, 'cardFee');
   }
 
   function airlineOf(sec) {
@@ -108,7 +133,8 @@
   }
 
   /**
-   * Everything about a trip, from its inputs, the settings ({home, cardFee, cashFee}) and rate(from, to), which gives
+   * Everything about a trip, from its inputs, the settings ({home, cardFee, cashFee, cashUsdFee, cashAbroadFee}) and
+   * rate(from, to), which gives
    * units of `to` per one `from` (NaN when unknown). Amounts are in each section's currency until `home`.
    */
   function compute(trip, settings, rateFn) {
@@ -162,19 +188,21 @@
       const s = sections[c.id];
       if (!(s.subtotal > 0)) continue;
       let p = payments.find((x) => x.pay === s.pay && x.cur === s.cur);
-      if (!p) payments.push(p = { pay: s.pay, cur: s.cur, amount: 0, home: 0, fee: s.fee });
+      if (!p) payments.push(p = { pay: s.pay, cur: s.cur, amount: 0, home: 0, fee: s.fee,
+        via: s.pay === 'cash' && s.foreign ? cashRoute(trip, settings) : null });
       p.amount += s.subtotal;
       p.home += s.home;
     }
 
     const people = Math.max(0, trip.people || 0), days = Math.max(0, trip.days || 0);
-    return { sections, totalHome, shares, payments, people, days, nights: nightsOf(trip),
+    return { sections, totalHome, shares, payments, people, days, nights: nightsOf(trip), cashVia: cashRoute(trip, settings),
       perPerson: people ? totalHome / people : 0, perDay: days ? totalHome / days : 0, rate };
   }
 
   /**
-   * The waffle: `cells` lamps shared out by largest remainder, so they always add up to `cells` when there's a
-   * total. Returns one count per share, in the shares' order.
+   * Whole shares out of `cells` (100: the donut's percentages), by largest remainder, so they always add up to
+   * `cells` when there's a total. Returns one count per share, in the shares' order. (Named for the waffle chart it
+   * first drew.)
    */
   function waffle(shares, cells) {
     cells = cells || 100;
@@ -188,6 +216,7 @@
     return counts;
   }
 
-  root.TripModel = { compute, quantity, waffle, nightsOf, stayNights, airlineOf, airlineFee, sectionCurrency, isForeign, payFee };
+  root.TripModel = { compute, quantity, waffle, nightsOf, stayNights, airlineOf, airlineFee, sectionCurrency, isForeign, payFee,
+    cashRoute, cashSpread };
   if (typeof module !== 'undefined') module.exports = root.TripModel;
 })(typeof window !== 'undefined' ? window : globalThis);

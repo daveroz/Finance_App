@@ -4,7 +4,7 @@
  * and the sample trip rebuilt from the workbook's Trip tab. Plain data, no DOM: Node's tests load it too.
  */
 (function (root) {
-  /** The six categories, in the order they're planned and drawn (the waffle fills in this order). */
+  /** The six categories, in the order they're planned and drawn (the donut runs clockwise in this order). */
   const CATEGORIES = [
     { id: 'flights', name: 'Flights', icon: 'plane', line: 'Fares, seats and bags' },
     { id: 'stays', name: 'Stays', icon: 'bed', line: 'Nights, cleaning, fees and taxes' },
@@ -14,11 +14,11 @@
     { id: 'insurance', name: 'Travel insurance', icon: 'status', line: 'Medical and trip cover' },
   ];
 
-  /** Lamp colours for the waffle, one hue per category, fixed (never by rank): blue, magenta, yellow, violet, aqua,
+  /** The chart's colours (the donut's slices), one hue per category, fixed (never by rank): blue, magenta, yellow, violet, aqua,
    *  orange. Validated on the glass (#090B12) as a categorical set: OKLCH L 0.48-0.70, chroma >= 0.1, every pair up
    *  to two places apart >= 10 Delta E under each colour-blindness simulation and >= 19 for normal vision, each
    *  >= 3 : 1 against the glass. The order keeps the two pairs that collide under colour blindness (magenta and aqua,
-   *  yellow and orange) three places apart, so they rarely touch in the waffle. Nova's own green and amber are left
+   *  yellow and orange) three places apart, so they are rarely next to each other on the ring. Nova's own green and amber are left
    *  out: they are its status signals. */
   const LAMPS = ['#4A9FEC', '#E65595', '#C99417', '#9584EE', '#16AD8E', '#E8702F'];
 
@@ -115,7 +115,9 @@
       cleaningNote: 'Housekeeping is included', serviceNote: 'No service fee', taxNote: 'VAT, sales and city taxes at the desk' },
   };
 
-  const DEFAULT_SETTINGS = { home: 'COP', cardFee: 2, cashFee: 3 };
+  // fees in %: the bank's on card payments abroad; the exchange house's spread on the trip's currency at home, on
+  // dollars at home, and on changing dollars into the trip's currency there
+  const DEFAULT_SETTINGS = { home: 'COP', cardFee: 2, cashFee: 3, cashUsdFee: 2, cashAbroadFee: 3 };
 
   let n = 0;
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + (n++).toString(36);
@@ -125,7 +127,7 @@
   function sampleTrip() {
     return {
       id: uid(), name: 'Europe', created: Date.now(), updated: Date.now(),
-      people: 3, days: 15, currency: 'EUR', rateMode: 'live', manualRate: 4069,
+      people: 3, days: 15, currency: 'EUR', rateMode: 'live', manualRate: 4069, cashVia: 'local',
       sections: {
         flights: { currency: 'local', pay: 'card', airline: 'avianca', haul: 'long', roundTrip: true, stops: 0,
           seat: 'standard', bags: 1, cabin: false, seatPrice: null, bagPrice: null, cabinPrice: null,
@@ -150,7 +152,7 @@
   function blankTrip(home, currency) {
     return {
       id: uid(), name: 'New trip', created: Date.now(), updated: Date.now(),
-      people: 2, days: 7, currency: currency || (home === 'EUR' ? 'USD' : 'EUR'), rateMode: 'live', manualRate: null,
+      people: 2, days: 7, currency: currency || (home === 'EUR' ? 'USD' : 'EUR'), rateMode: 'live', manualRate: null, cashVia: 'local',
       sections: {
         flights: { currency: 'local', pay: 'card', airline: 'avianca', haul: 'long', roundTrip: true, stops: 0,
           seat: 'none', bags: 1, cabin: false, seatPrice: null, bagPrice: null, cabinPrice: null,

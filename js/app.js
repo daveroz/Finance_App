@@ -4,8 +4,8 @@
  *
  *   Plan     the total, people, days and currency; the six sections, each paid in pesos or the trip's currency,
  *            by card or in cash, with its subtotal
- *   Summary  where the money goes, as a waffle of lamps, one colour a category; per person, per day; how you'll pay
- *   Trips    every saved trip, with its own small waffle; new, duplicate, delete, back up
+ *   Summary  where the money goes, as a donut, one colour a category; per person, per day; how you'll pay
+ *   Trips    every saved trip, with its own small donut; new, duplicate, delete, back up
  *   Rates    home currency, the trip's rate (live or your own), your bank's card fee, the cash spread, and where
  *            the rates come from
  */
@@ -145,10 +145,11 @@
             <button class="btn dark round step rim rim-dark" data-act="step" data-target="trip" data-field="days" data-d="1" data-min="1" data-max="365" aria-label="One more day">${icon('plus', { w: 1.8 })}</button>
           </div>
         </div>
-        <button class="fact" data-act="open" data-dlg="currency" data-for="trip" aria-label="Trip currency: ${esc(t.currency)}. Change">
+        <button class="fact cur-fact" data-act="open" data-dlg="currency" data-for="trip" aria-label="Trip currency: ${esc(t.currency)}. Change">
           <span class="lbl">Currency</span>
           <span class="fact-val">${flag(t.currency, 20)}${esc(t.currency)}</span>
           <span class="fact-note">${t.currency === h ? 'Home currency' : `${price(tripRate, h)} ${esc(h)}${t.rateMode === 'manual' ? ' · yours' : ''}`}</span>
+          <span class="btn dark rim rim-dark cur-btn" aria-hidden="true">Change${icon('chevron', { cls: 'down', w: 2 })}</span>
         </button>
       </div>
       ${D.CATEGORIES.map((c) => renderSection(t, c)).join('')}
@@ -180,9 +181,10 @@
     rows.push(`<button class="row add" data-act="add-item" data-sec="${c.id}"><div class="words"><div class="name">Add a cost</div></div>${icon('plus', { cls: 'plus', w: 1.8 })}</button>`);
 
     const feeName = sec.pay === 'cash' ? 'cash spread' : 'card fee';
+    const feeNote = sec.pay === 'cash' && r.cashVia === 'usd' ? 'spread, via dollars' : feeName;
     let note;
     if (!isFinite(s.home)) note = `No rate for ${esc(s.cur)} yet`;
-    else if (s.foreign) note = `${price(s.subtotal, s.cur)} ${esc(s.cur)} + ${+(s.fee * 100).toFixed(2)}% ${feeName}`;
+    else if (s.foreign) note = `${price(s.subtotal, s.cur)} ${esc(s.cur)} + ${+(s.fee * 100).toFixed(2)}% ${feeNote}`;
     else if (disp !== s.cur) note = `${money(s.subtotal)} ${esc(s.cur)}, no fees`;
     else note = `Paid in ${esc(s.cur)}, no fees`;
     return `
@@ -274,29 +276,84 @@
   }
 
   // ---------------------------------------------------------------- the summary
-  function waffleHTML(counts, cls, active) {
-    let out = '', n = 0;
-    D.CATEGORIES.forEach((c, i) => {
-      for (let j = 0; j < counts[i]; j++, n++) {
-        out += `<span class="lamp${active === c.id ? ' lit' : ''}" data-act="isolate" data-cat="${c.id}" data-c style="--c:var(--lamp-${i})"></span>`;
-      }
+  /**
+   * The donut: the categories in planning order, clockwise from the top, one hue each, with a gap of the card's own
+   * glass between slices. On the big one each slice's share sits on a small glass disc on the ring, and `active`
+   * stands its slice out (thicker, outwards) and dims the rest. `id` keeps the gradient ids apart when two donuts
+   * share the page.
+   */
+  function donutSVG(shares, { active = null, big = true, id = 'd' } = {}) {
+    const C = 100, RO = big ? 82 : 92, T = big ? 25 : 30, RI = RO - T, GAP = big ? 5 : 7, POP = big ? 7 : 0;
+    const total = shares.reduce((a, x) => a + Math.max(0, x.home || 0), 0);
+    const pts = (a, rad) => `${(C + rad * Math.sin(a)).toFixed(2)} ${(C - rad * Math.cos(a)).toFixed(2)}`;
+    const ring = (ro) => `<circle class="dn-track" cx="${C}" cy="${C}" r="${(ro + RI) / 2}" stroke-width="${ro - RI}"/>`;
+    if (!(total > 0)) return `<svg class="donut" viewBox="0 0 200 200" aria-hidden="true">${ring(RO)}</svg>`;
+
+    // one slice: an annular sector, its ends trimmed so the gap to the next has the same width all the way across
+    function sector(a0, a1, ro) {
+      if (a1 - a0 > 2 * Math.PI - 1e-6) return `M${pts(0, ro)}A${ro} ${ro} 0 1 1 ${pts(Math.PI, ro)}A${ro} ${ro} 0 1 1 ${pts(0, ro)}Z`
+        + `M${pts(0, RI)}A${RI} ${RI} 0 1 0 ${pts(Math.PI, RI)}A${RI} ${RI} 0 1 0 ${pts(0, RI)}Z`;
+      const trim = (rad) => { const t = GAP / 2 / rad, m = (a0 + a1) / 2; return a1 - a0 > 2 * t ? [a0 + t, a1 - t] : [m - 0.002, m + 0.002]; };
+      const [o0, o1] = trim(ro), [i0, i1] = trim(RI);
+      return `M${pts(o0, ro)}A${ro} ${ro} 0 ${o1 - o0 > Math.PI ? 1 : 0} 1 ${pts(o1, ro)}L${pts(i1, RI)}`
+        + `A${RI} ${RI} 0 ${i1 - i0 > Math.PI ? 1 : 0} 0 ${pts(i0, RI)}Z`;
+    }
+
+    const pcts = M.waffle(shares, 100);   // whole percents that add up to 100
+    let a = 0, slices = '', clips = '';
+    const badges = [];
+    shares.forEach((x, i) => {
+      const v = Math.max(0, x.home || 0);
+      if (!v) return;
+      const a0 = a, a1 = a + (v / total) * 2 * Math.PI;
+      a = a1;
+      const on = active === x.id, ro = on ? RO + POP : RO;
+      const d = sector(a0, a1, ro);
+      slices += `<path class="dn-slice${on ? ' on' : ''}" d="${d}" fill-rule="evenodd" style="--c:var(--lamp-${i})"${big ? ` data-act="isolate" data-cat="${x.id}" data-seg` : ''}/>`;
+      clips += `<path d="${d}" fill-rule="evenodd"/>`;
+      if (big && pcts[i] >= 4) badges.push({ i, id: x.id, m: (a0 + a1) / 2, pct: pcts[i], ro, span: a1 - a0 });
     });
-    for (; n < 100; n++) out += '<span class="lamp"></span>';
-    return out;
+    // shares on glass discs, straddling the ring's outer edge; a disc that would touch a bigger one's is left out
+    let discs = '';
+    if (big) {
+      const keep = [];
+      for (const b of [...badges].sort((p, q) => q.span - p.span)) {
+        const x = C + (b.ro - 3) * Math.sin(b.m), y = C - (b.ro - 3) * Math.cos(b.m);
+        if (keep.every((k) => Math.hypot(k.x - x, k.y - y) > 27)) keep.push({ ...b, x, y });
+      }
+      for (const k of keep) {
+        discs += `<g class="dn-badge${active && active !== k.id ? ' off' : ''}" transform="translate(${k.x.toFixed(2)} ${k.y.toFixed(2)})">`
+          + `<circle r="13"/><text dy="0.36em">${k.pct}%</text></g>`;
+      }
+    }
+    return `<svg class="donut${active ? ' isolate' : ''}" viewBox="0 0 200 200" aria-hidden="true">
+      <defs>
+        <clipPath id="${id}-c">${clips}</clipPath>
+        <linearGradient id="${id}-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.2"/><stop offset="0.45" stop-color="#fff" stop-opacity="0.04"/><stop offset="1" stop-color="#000" stop-opacity="0.12"/></linearGradient>
+      </defs>
+      ${ring(RO)}${slices}
+      <rect class="dn-sheen" x="0" y="0" width="200" height="200" fill="url(#${id}-g)" clip-path="url(#${id}-c)"/>
+      ${big ? `<circle class="dn-dots" cx="${C}" cy="${C}" r="${RI - 9}"/>` : ''}
+      ${discs}
+    </svg>`;
   }
 
   function renderSummary(t, side) {
     const h = home(), disp = dispCur(t), k = r.rate(h, disp);
     const counts = M.waffle(r.shares);
-    const active = ui.hover || ui.isolate;
+    const active = r.totalHome > 0 ? ui.hover || ui.isolate : null;
     const label = D.CATEGORIES.map((c, i) => `${c.name} ${pct(r.shares[i].share)}`).join(', ');
-    let readout;
-    if (active && r.totalHome > 0) {
-      const i = D.CATEGORIES.findIndex((c) => c.id === active), s = r.sections[active];
-      readout = `<span class="swatch" style="--c:var(--lamp-${i})"></span><span class="name">${esc(catOf(active).name)} · ${pct(r.shares[i].share)}</span><span class="value">${money(s.home * k)} ${esc(disp)}</span>`;
-    } else {
-      readout = `<span class="name hint-text">${r.totalHome > 0 ? 'Each lamp is 1% of the trip. Tap one, or a category below, to light only its lamps.' : 'Prices you add light up the lamps, 1% each.'}</span>`;
-    }
+    // the middle of the ring: the trip total, or the chosen category
+    const ai = D.CATEGORIES.findIndex((c) => c.id === active);
+    const midFig = active ? money(r.sections[active].home * k) : money(r.totalHome * k);
+    // sized to the ring (cqw: hundredths of its width) so the figure stays inside the dotted circle at any width
+    const fit = (txt) => { const v = Math.min(8.3, Math.max(4.4, 38 / (txt.length * 0.54))); return `font-size:${(v * 3).toFixed(1)}px;font-size:${v.toFixed(2)}cqw`; };
+    const mid = r.totalHome > 0
+      ? `<span class="lbl">${active ? esc(catOf(active).name) : 'Trip total'}</span>
+         <span class="chrome mid-fig" style="${fit(midFig)}">${midFig}</span>
+         <span class="mid-note">${active ? `${pct(r.shares[ai].share)} · ` : ''}${esc(disp)}</span>`
+      : '<span class="lbl">Trip total</span><span class="mid-note">Add a price and the ring fills in</span>';
+    const keys = D.CATEGORIES.map((c, i) => `<button class="dn-key${active === c.id ? ' on' : ''}${counts[i] ? '' : ' none'}" data-act="isolate" data-cat="${c.id}" aria-pressed="${ui.isolate === c.id}"><span class="dot" style="--c:var(--lamp-${i})"></span>${esc(c.name)}</button>`).join('');
     const legend = D.CATEGORIES.map((c, i) => {
       const s = r.sections[c.id], sh = r.shares[i].share;
       return `<button class="row" data-act="isolate" data-cat="${c.id}" aria-pressed="${ui.isolate === c.id}">
@@ -306,7 +363,7 @@
     }).join('');
     const pays = r.payments.map((p) => {
       const foreign = p.cur !== h;
-      const fee = foreign ? `${+(p.fee * 100).toFixed(2)}% ${p.pay === 'cash' ? 'spread' : 'card fee'}, ${money(p.home)} ${esc(h)} at home` : 'No fees';
+      const fee = foreign ? `${p.via === 'usd' ? 'Taken as dollars · ' : ''}${+(p.fee * 100).toFixed(2)}% ${p.pay === 'cash' ? 'spread' : 'card fee'}, ${money(p.home)} ${esc(h)} at home` : 'No fees';
       return `<div class="row">${icon(p.pay === 'cash' ? 'cash' : 'card', { cls: 'lead' })}
         <div class="words"><div class="name">${p.pay === 'cash' ? 'Cash' : 'Card'} in ${esc(p.cur)}</div><div class="detail">${fee}</div></div>
         <span class="value">${price(p.amount, p.cur)} ${esc(p.cur)}</span></div>`;
@@ -319,11 +376,13 @@
       </div>
       ${side ? '' : tripBar()}
       <div class="card sum-card">
-        <div class="sum-top"><span class="lbl">Trip total</span><span class="chrome">${money(r.totalHome * k)}</span><span class="unit">${esc(disp)}</span></div>
-        <div class="waffle${active ? ' isolate' : ''}" role="img" aria-label="Waffle chart of the trip's costs: ${esc(label)}" data-waffle>${waffleHTML(counts, '', active)}</div>
-        <div class="readout" aria-live="polite">${readout}</div>
+        <div class="donut-wrap" data-donut role="img" aria-label="Donut chart of the trip's costs: ${esc(label)}">
+          ${donutSVG(r.shares, { active, id: side ? 'ds' : 'dm' })}
+          <div class="donut-mid" aria-live="polite">${mid}</div>
+        </div>
+        <div class="dn-keys">${keys}</div>
       </div>
-      <p class="hint">Lamps fill in the order you plan, flights first and insurance last, each category in its own colour.</p>
+      <p class="hint">${r.totalHome > 0 ? 'Tap a slice, or a category, to see just that part; tap it again for the whole trip. The ring runs clockwise from the top, flights first.' : 'Each category gets its own colour on the ring.'}</p>
       <h2 class="section">By category</h2>
       <div class="card list legend">${legend}</div>
       <h2 class="section">Per traveller</h2>
@@ -333,7 +392,18 @@
       </div>
       <h2 class="section">How you'll pay</h2>
       <div class="card list">${pays || '<div class="row"><div class="words"><div class="detail">Nothing priced yet</div></div></div>'}</div>
-      <p class="hint">${cashAbroad ? `Buy about ${price(cashAbroad.amount, cashAbroad.cur)} ${esc(cashAbroad.cur)} in cash before you go, or take it out there.` : 'Card amounts in another currency include your bank\'s fee once they reach home.'}</p>`;
+      <p class="hint">${cashHint(cashAbroad)}</p>`;
+  }
+
+  /** Under "How you'll pay": how much cash to get, in the currency you buy it in. */
+  function cashHint(p) {
+    if (!p) return 'Card amounts in another currency include your bank\'s fee once they reach home.';
+    if (p.via !== 'usd') return `Buy about ${price(p.amount, p.cur)} ${esc(p.cur)} in cash before you go, or take it out there.`;
+    // the exchange house there keeps its spread, so it takes a few more dollars to come out with the same amount
+    const usd = p.amount * r.rate(p.cur, 'USD') * (1 + (+S.settings.cashAbroadFee || 0) / 100);
+    return isFinite(usd) && usd > 0
+      ? `Take about ${price(usd, 'USD')} USD in cash and change it there for the ${price(p.amount, p.cur)} ${esc(p.cur)} you'll spend. That includes the spread there.`
+      : `Take dollars in cash and change them there for the ${price(p.amount, p.cur)} ${esc(p.cur)} you'll spend.`;
   }
 
   // ---------------------------------------------------------------- trips
@@ -341,10 +411,7 @@
     const h = home();
     const tiles = S.trips.map((t) => {
       const rt = compute(t);
-      const counts = M.waffle(rt.shares);
-      let mini = '';
-      D.CATEGORIES.forEach((c, i) => { for (let j = 0; j < counts[i]; j++) mini += `<i style="--c:var(--lamp-${i})"></i>`; });
-      for (let n = counts.reduce((a, b) => a + b, 0); n < 100; n++) mini += '<i></i>';
+      const mini = donutSVG(rt.shares, { big: false, id: 'm' + t.id.replace(/[^\w-]/g, '') });
       const on = t.id === S.active.id;
       return `<div class="tile trip-tile${on ? ' lifted' : ''}" data-key="trip-${esc(t.id)}">
         <button class="trip-open" data-act="open-trip" data-id="${esc(t.id)}" aria-label="Open ${esc(t.name)}">
@@ -400,8 +467,7 @@
       <h2 class="section">Card fee</h2>
       <div class="card list"><div class="row"><div class="words"><div class="name">Your bank's fee</div><div class="detail">Added to card purchases in another currency</div></div><input class="well inline" inputmode="decimal" autocomplete="off" data-num data-target="settings" data-field="cardFee" value="${shown(S.settings.cardFee)}" placeholder="0" aria-label="Card fee, percent"><span class="suffix">%</span></div></div>
       <h2 class="section">Cash</h2>
-      <div class="card list"><div class="row"><div class="words"><div class="name">Cash spread</div><div class="detail">What an exchange house keeps over the market rate</div></div><input class="well inline" inputmode="decimal" autocomplete="off" data-num data-target="settings" data-field="cashFee" value="${shown(S.settings.cashFee)}" placeholder="0" aria-label="Cash spread, percent"><span class="suffix">%</span></div>
-        <button class="row" data-act="open" data-dlg="fees" data-pay="cash">${icon('info', { cls: 'lead' })}<div class="words"><div class="name">What are these fees?</div><div class="detail">The card fee and the cash spread, with today's numbers</div></div>${icon('chevron', { cls: 'chev', w: 1.8 })}</button></div>
+      ${cashSection(t)}
       <h2 class="section">Live data</h2>
       <div class="card list">
         <div class="row"><span class="dot${srcDot}"></span><div class="words"><div class="name">${srcName}</div><div class="detail">${srcDetail}</div></div></div>
@@ -409,6 +475,50 @@
         ${st.error ? `<div class="row"><span class="dot attention"></span><div class="words"><div class="name">Last refresh</div><div class="detail">${esc(st.error)}. The last rates stay in use.</div></div></div>` : ''}
       </div>
       <p class="hint">Rates are free and need no account: Wise's live feed, then fawazahmed0's currency-api, then open.er-api.com. They're checked at most once an hour; Refresh asks now.</p>`;
+  }
+
+  /** A fee setting, in %. */
+  function feeRow(field, name, detail) {
+    return `<div class="row"><div class="words"><div class="name">${name}</div><div class="detail">${detail}</div></div><input class="well inline" inputmode="decimal" autocomplete="off" data-num data-target="settings" data-field="${field}" value="${shown(S.settings[field])}" placeholder="0" aria-label="${esc(name)}, percent"><span class="suffix">%</span></div>`;
+  }
+  const pctText = (f) => `${+(f * 100).toFixed(2)}%`;
+
+  /** How this trip's cash is bought: its currency at home, or dollars changed there. Null when there's no choice. */
+  function cashRouteSeg(t) {
+    const h = home(), cur = t.currency;
+    if (cur === h || cur === 'USD') return '';
+    return seg([{ val: 'local', label: flag(cur, 16) + `${esc(cur)} at home`, aria: `Buy ${cur} at home` },
+      { val: 'usd', label: flag('USD', 16) + (h === 'USD' ? 'Change there' : 'Dollars'), aria: h === 'USD' ? `Change dollars into ${cur} there` : `Take dollars and change them into ${cur} there` }],
+    M.cashRoute(t, S.settings), 'data-act="set" data-target="trip" data-field="cashVia"', 'sm cash-route');
+  }
+
+  /** The Rates page's cash part: the route for this trip, then the spreads it uses. */
+  function cashSection(t) {
+    const h = home(), cur = t.currency, via = M.cashRoute(t, S.settings);
+    const atHomeUsd = feeRow('cashUsdFee', 'Spread on dollars', 'What an exchange house at home keeps when it sells you dollars');
+    let rows, hint;
+    if (cur === h) {
+      rows = feeRow('cashFee', 'Cash spread', 'What an exchange house keeps over the market rate when it sells you another currency');
+      hint = `This trip is in ${esc(h)}, so its cash costs nothing extra.`;
+    } else if (cur === 'USD') {
+      rows = atHomeUsd;
+      hint = 'You buy dollars at home before you go.';
+    } else if (via === 'local') {
+      rows = feeRow('cashFee', `Spread on ${esc(cur)}`, `What an exchange house at home keeps when it sells you ${esc(cur)}`);
+      hint = `You buy ${esc(cur)} at home before you go: one spread. It differs from one currency to another, so look up the "sell" rate for ${esc(cur)}.`;
+    } else {
+      rows = (h === 'USD' ? '' : atHomeUsd)
+        + feeRow('cashAbroadFee', 'Changing dollars there', `What an exchange house keeps when it changes your dollars into ${esc(cur)}`)
+        + `<div class="row"><div class="words"><div class="name">Together</div><div class="detail">${h === 'USD' ? 'One spread, there' : 'Two spreads, one after the other'}</div></div><span class="value">${pctText(M.cashSpread(t, S.settings))}</span></div>`;
+      hint = h === 'USD'
+        ? `You take dollars and change them into ${esc(cur)} there.`
+        : `You buy dollars at home and change them into ${esc(cur)} there, so you pay two spreads. It can still come out cheaper when ${esc(cur)} is hard to find at home, or sold at a wide spread.`;
+    }
+    const route = cashRouteSeg(t);
+    return `${route ? `<div class="route-wrap">${route}</div>` : ''}
+      <div class="card list">${rows}
+        <button class="row" data-act="open" data-dlg="fees" data-pay="cash">${icon('info', { cls: 'lead' })}<div class="words"><div class="name">What are these fees?</div><div class="detail">The card fee and the cash spreads, with today's numbers</div></div>${icon('chevron', { cls: 'chev', w: 1.8 })}</button></div>
+      <p class="hint">${route ? `How you get cash for ${esc(t.name)}. ` : ''}${hint}</p>`;
   }
 
   // ---------------------------------------------------------------- dialogs
@@ -576,23 +686,36 @@
       }
       case 'fees': {
         // what paying in another currency costs, with this trip's numbers
-        const card = +S.settings.cardFee || 0, cash = +S.settings.cashFee || 0;
-        const foreign = t.currency !== h, mkt = r.rate(t.currency, h);
+        const card = (+S.settings.cardFee || 0) / 100;
+        const foreign = t.currency !== h, mkt = r.rate(t.currency, h), cur = esc(t.currency);
+        const via = M.cashRoute(t, S.settings), route = cashRouteSeg(t);
+        const exRow = (name, detail, f, on) => `<div class="row${on ? ' on' : ''}"><div class="words"><div class="name">${name}</div><div class="detail">${detail}</div></div><span class="value">${price(mkt * (1 + f), h)} ${esc(h)}</span></div>`;
+        const local = M.cashSpread(t, S.settings, 'local'), usd = M.cashSpread(t, S.settings, 'usd');
+        const cashRows = !route
+          ? exRow('In cash', `+${pctText(local)} spread`, local, false)
+          : exRow(`Cash: ${cur} bought at home`, `+${pctText(local)} spread`, local, via === 'local')
+            + exRow('Cash: dollars changed there', h === 'USD' ? `+${pctText(usd)} spread there` : `+${pctText(usd)}: ${pctText((+S.settings.cashUsdFee || 0) / 100)} at home, then ${pctText((+S.settings.cashAbroadFee || 0) / 100)} there`, usd, via === 'usd');
         const example = foreign && isFinite(mkt) && mkt > 0 ? `
           <div class="estimates">
             <div class="row"><div class="words"><div class="name">Market rate</div><div class="detail">The mid-market rate${t.rateMode === 'manual' ? ' (your own)' : ''}</div></div><span class="value">${price(mkt, h)} ${esc(h)}</span></div>
-            <div class="row"><div class="words"><div class="name">By card</div><div class="detail">+${+card.toFixed(2)}% card fee</div></div><span class="value">${price(mkt * (1 + card / 100), h)} ${esc(h)}</span></div>
-            <div class="row"><div class="words"><div class="name">In cash</div><div class="detail">+${+cash.toFixed(2)}% spread</div></div><span class="value">${price(mkt * (1 + cash / 100), h)} ${esc(h)}</span></div>
+            ${exRow('By card', `+${pctText(card)} card fee`, card, false)}
+            ${cashRows}
           </div>
-          <p class="dnote">What 1 ${esc(t.currency)} costs you each way, today.</p>` : '';
+          <p class="dnote">What 1 ${cur} costs you each way, today.${route ? ` The lit line is how this trip's cash is bought; switch it here or on the Rates page.` : ''}</p>` : '';
+        const dollars = route ? `
+          <div class="ex${d.pay === 'cash' && via === 'usd' ? ' on' : ''}"><span class="lbl">${icon('cash')}Taking dollars</span>
+              <p>${h === 'USD' ? `Changing your dollars into ${cur} there costs one spread, the one the exchange house there keeps.`
+                : `Buying dollars at home and changing them into ${cur} there means two conversions, each with its own spread: your exchange house's on dollars (often low), then the one kept by the exchange house there. The two add up, so it usually costs more. It can still win when ${cur} is hard to find at home or sold at a wide spread.`}</p></div>` : '';
         return { title: d.pay === 'card' ? 'Card fee' : 'Cash spread', sub: 'What paying in another currency costs', face: 'thinking', body: `
-          <div class="explain">${[
-`<div class="ex${d.pay === 'cash' ? ' on' : ''}"><span class="lbl">${icon('cash')}Cash spread</span>
-              <p>Exchange houses buy and sell each currency at two prices. They sell you euros, dollars or any other cash for more than the market rate and keep the difference: that difference is the spread. It's about 1&ndash;3% at a good exchange house or bank, and 5&ndash;10% or more at airports, hotels and tourist spots. Look for the "sell" rate on their board and compare it with the market rate.</p></div>`,
-`<div class="ex${d.pay === 'card' ? ' on' : ''}"><span class="lbl">${icon('card')}Card fee</span>
-              <p>Paying by card abroad, your bank converts at about the market rate and adds its foreign transaction fee, usually 1&ndash;3% (some cards charge nothing). If a shop or ATM offers to charge you in your own currency, say no: their rate is usually worse.</p></div>`]
-            [d.pay === 'card' ? 'reverse' : 'slice']().join('')}
+          <div class="explain">${(() => {
+            const cashEx = `<div class="ex${d.pay === 'cash' && via !== 'usd' ? ' on' : ''}"><span class="lbl">${icon('cash')}Cash spread</span>
+              <p>Exchange houses buy and sell each currency at two prices. They sell you euros, dollars or any other cash for more than the market rate and keep the difference: that difference is the spread. It's about 1&ndash;3% at a good exchange house or bank, and 5&ndash;10% or more at airports, hotels and tourist spots. Look for the "sell" rate on their board and compare it with the market rate.</p></div>`;
+            const cardEx = `<div class="ex${d.pay === 'card' ? ' on' : ''}"><span class="lbl">${icon('card')}Card fee</span>
+              <p>Paying by card abroad, your bank converts at about the market rate and adds its foreign transaction fee, usually 1&ndash;3% (some cards charge nothing). If a shop or ATM offers to charge you in your own currency, say no: their rate is usually worse.</p></div>`;
+            return d.pay === 'card' ? cardEx + cashEx + dollars : cashEx + dollars + cardEx;
+          })()}
           </div>
+          ${d.pay === 'cash' && route ? `<div class="route-wrap">${route}</div>` : ''}
           ${example}
           <p class="dnote">Set your own percentages on the Rates page. They only apply to sections paid in ${foreign ? esc(t.currency) : 'another currency'}; payments in ${esc(h)} cost nothing extra.</p>
           <div class="actions">${closeBtn()}</div>` };
@@ -1014,15 +1137,15 @@
     }
   });
 
-  // the waffle answers the pointer: the hovered lamp's category lights up and the readout names it
+  // the donut answers the pointer: the hovered slice stands out and the middle names it
   document.addEventListener('pointerover', (e) => {
-    const lamp = e.target.closest && e.target.closest('.lamp[data-cat]');
-    if (!lamp || e.pointerType === 'touch') return;
-    if (ui.hover !== lamp.dataset.cat) { ui.hover = lamp.dataset.cat; render(); }
+    const seg = e.target.closest && e.target.closest('[data-seg]');
+    if (!seg || e.pointerType === 'touch') return;
+    if (ui.hover !== seg.dataset.cat) { ui.hover = seg.dataset.cat; render(); }
   });
   document.addEventListener('pointerout', (e) => {
-    if (!ui.hover || !e.target.closest || !e.target.closest('[data-waffle]')) return;
-    if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('[data-waffle]')) return;
+    if (!ui.hover || !e.target.closest || !e.target.closest('[data-donut]')) return;
+    if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('[data-seg]')) return;
     ui.hover = null; render();
   });
 
