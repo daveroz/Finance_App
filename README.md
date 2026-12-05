@@ -51,22 +51,22 @@ python3 tools/make_icon.py android/app/src/main/res assets preview.png   # needs
 ### Signing, so updates install over each other
 
 Android only installs an update that is signed with the same key as the version already on the phone. Builds are
-signed with one fixed key, kept in two repository secrets (Settings → Secrets and variables → Actions → the
-**Secrets** tab → New repository secret; Variables, Environments, Codespaces and Dependabot secrets don't reach the
-build):
+signed with one fixed key, kept in a single repository secret, `SIGNING_KEYSTORE_BASE64` (Settings → Secrets and
+variables → Actions → the **Secrets** tab; Variables, Environments, Codespaces and Dependabot secrets don't reach the
+build). It holds the keystore's password, a colon, then the keystore file in base64:
 
-| Secret                      | Holds                                              |
-|-----------------------------|----------------------------------------------------|
-| `SIGNING_KEYSTORE_BASE64`   | the keystore file, base64-encoded (`base64 -w0`)   |
-| `SIGNING_KEYSTORE_PASSWORD` | the password that unlocks it                       |
+```sh
+printf '%s:%s' "$PASSWORD" "$(base64 -w0 trip-planner.keystore)"
+```
 
-The key inside is called `tripplanner` and shares the keystore's password, so neither needs a secret of its own. The
-password is kept as a secret, not in the workflow, because this repository is public: with the password public,
-anyone who came across a copy of the keystore file could sign updates as you.
+The key inside is called `tripplanner` and shares the keystore's password. The password travels inside the secret,
+not in the workflow, because this repository is public: with the password public, anyone who came across a copy of
+the keystore file could sign updates as you. (The older form, the keystore alone in `SIGNING_KEYSTORE_BASE64` and its
+password in `SIGNING_KEYSTORE_PASSWORD`, still works.)
 
-Before building, the workflow checks that the keystore opens and names the secret to fix if it doesn't.
+Before building, the workflow checks that the key opens, and says what to fix if it doesn't.
 
-Without them, builds are signed with a throwaway key, can't install over an existing copy, and aren't published to
+Without it, builds are signed with a throwaway key, can't install over an existing copy, and aren't published to
 the `latest` release. Keep your own copy of the keystore and its password: GitHub never shows a secret again, and
 without the key no future build can update the app on your phone. Never commit the keystore; this repository is
 public, and `.gitignore` keeps `*.keystore` out.
