@@ -77,9 +77,10 @@ Each run's summary prints the APK's signing certificate (SHA-256), so you can ch
 
 - **Top of the plan:** a row of your saved trips. Tap one to switch to it, or tap + to start a new one. Below it are
   the trip total, which you can flip between your currency and the trip's, plus a person and a day. Then come people
-  and days (with steppers) and the trip currency with today's rate. Tap the currency, or its **Change** button, to pick
-  another.
-- **Six sections**, each with a subtotal and two segmented controls:
+  and days, each with − and + either side of its number, and under them the trip currency with today's rate. Tap the
+  currency's row, or its **Change** button, to pick another.
+- **Six sections**, each with a subtotal and two segmented controls (side by side when they fit, else one under the
+  other):
   - **Currency:** your money or theirs. Switching converts the prices already typed, so the total moves only by the fee.
   - **Card or cash:** foreign card purchases add your bank's card fee (default 2%). Foreign cash uses the rate the
     exchange house gives you, which you type in. Payments in your own currency carry no fee.

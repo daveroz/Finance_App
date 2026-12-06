@@ -132,26 +132,27 @@
         <div class="hero-meta">${T('{a} a person · {b} a day', { a: `<b>${money(r.perPerson * k)}</b>`, b: `<b>${money(r.perDay * k)}</b>` })}${disp !== h ? ` · ${money(r.totalHome)} ${esc(h)}` : ''}</div>
       </div>
       <div class="card facts">
-        <div class="fact">
-          <span class="lbl">${T('People')}</span>
-          <span class="fact-val chrome">${t.people}</span>
-          <div class="steps">
-            <button class="btn dark round step rim rim-dark" data-act="step" data-target="trip" data-field="people" data-d="-1" data-min="1" data-max="60" aria-label="${T('One person fewer')}"${t.people <= 1 ? ' disabled' : ''}>${icon('minus', { w: 1.8 })}</button>
-            <button class="btn dark round step rim rim-dark" data-act="step" data-target="trip" data-field="people" data-d="1" data-min="1" data-max="60" aria-label="${T('One more person')}">${icon('plus', { w: 1.8 })}</button>
+        <div class="fact-cols">
+          <div class="fact">
+            <span class="lbl">${T('People')}</span>
+            <div class="step-line">
+              <button class="btn dark round step rim rim-dark" data-act="step" data-target="trip" data-field="people" data-d="-1" data-min="1" data-max="60" aria-label="${T('One person fewer')}"${t.people <= 1 ? ' disabled' : ''}>${icon('minus', { w: 1.8 })}</button>
+              <span class="fact-val chrome">${t.people}</span>
+              <button class="btn dark round step rim rim-dark" data-act="step" data-target="trip" data-field="people" data-d="1" data-min="1" data-max="60" aria-label="${T('One more person')}">${icon('plus', { w: 1.8 })}</button>
+            </div>
+          </div>
+          <div class="fact">
+            <span class="lbl">${T('Days')}</span>
+            <div class="step-line">
+              <button class="btn dark round step rim rim-dark" data-act="step" data-target="trip" data-field="days" data-d="-1" data-min="1" data-max="365" aria-label="${T('One day fewer')}"${t.days <= 1 ? ' disabled' : ''}>${icon('minus', { w: 1.8 })}</button>
+              <span class="fact-val chrome">${t.days}</span>
+              <button class="btn dark round step rim rim-dark" data-act="step" data-target="trip" data-field="days" data-d="1" data-min="1" data-max="365" aria-label="${T('One more day')}">${icon('plus', { w: 1.8 })}</button>
+            </div>
           </div>
         </div>
-        <div class="fact">
-          <span class="lbl">${T('Days')}</span>
-          <span class="fact-val chrome">${t.days}</span>
-          <div class="steps">
-            <button class="btn dark round step rim rim-dark" data-act="step" data-target="trip" data-field="days" data-d="-1" data-min="1" data-max="365" aria-label="${T('One day fewer')}"${t.days <= 1 ? ' disabled' : ''}>${icon('minus', { w: 1.8 })}</button>
-            <button class="btn dark round step rim rim-dark" data-act="step" data-target="trip" data-field="days" data-d="1" data-min="1" data-max="365" aria-label="${T('One more day')}">${icon('plus', { w: 1.8 })}</button>
-          </div>
-        </div>
-        <button class="fact cur-fact" data-act="open" data-dlg="currency" data-for="trip" aria-label="${T('Trip currency: {cur}. Change', { cur: esc(t.currency) })}">
-          <span class="lbl">${T('Currency')}</span>
-          <span class="fact-val">${flag(t.currency, 20)}${esc(t.currency)}</span>
-          <span class="fact-note">${t.currency === h ? T('Home currency') : `${price(tripRate, h)} ${esc(h)}${t.rateMode === 'manual' ? T(' · yours') : ''}`}</span>
+        <button class="row cur-row" data-act="open" data-dlg="currency" data-for="trip" aria-label="${T('Trip currency: {cur}. Change', { cur: esc(t.currency) })}">
+          ${flag(t.currency)}
+          <div class="words"><div class="name">${esc(t.currency)}</div><div class="detail">${esc(curName(t.currency, (D.CURRENCY[t.currency] || {}).name || t.currency))} · ${t.currency === h ? T('Home currency') : `<span class="nw">${price(tripRate, h)} ${esc(h)}</span>${t.rateMode === 'manual' ? T(' · yours') : ''}`}</div></div>
           <span class="btn dark rim rim-dark cur-btn" aria-hidden="true">${T('Change')}${icon('chevron', { cls: 'down', w: 2 })}</span>
         </button>
       </div>

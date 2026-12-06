@@ -102,9 +102,9 @@ button { -webkit-tap-highlight-color: transparent; }
 
 /* ------------------------------------------------------------------ the total */
 .hero { padding: 18px 18px 16px; }
-.hero-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+.hero-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; min-height: 36px; }
 .hero-top .seg { width: 156px; flex: none; }
-.hero-top .lbl { line-height: 1.35; }
+.hero-top .lbl { white-space: nowrap; } /* the label stays on one line; the money switch drops under it if need be */
 .hero-fig { display: flex; align-items: baseline; gap: 8px; margin-top: 12px; min-width: 0; }
 .hero-fig .big { font-size: 38px; letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 3px; }
 .hero-meta { font: 500 calc(9.6px * var(--ts))/1.45 var(--font); color: var(--muted); margin-top: 6px; }
@@ -118,35 +118,35 @@ button { -webkit-tap-highlight-color: transparent; }
 .seg button .icon { width: 17px; height: 17px; }
 
 /* ------------------------------------------------------------------ people, days, currency */
-.facts { display: grid; grid-template-columns: 1fr 1fr 1fr; margin-top: var(--gap); padding: 14px 0 12px; }
-.fact { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 8px; min-width: 0;
-  background: none; border: 0; color: inherit; font: inherit; text-align: center; }
+/* people and days side by side, each with − and + either side of its number; the trip currency a full row under them */
+.facts { margin-top: var(--gap); padding: 14px 0 0; }
+.fact-cols { display: grid; grid-template-columns: 1fr 1fr; padding-bottom: 14px; }
+.fact { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 8px; min-width: 0; }
+.step-line { display: flex; align-items: center; justify-content: center; gap: 10px; max-width: 100%; }
+.step-line .fact-val { min-width: 46px; justify-content: center; }
 .fact + .fact::before { content: ''; position: absolute; left: 0; top: 4px; bottom: 4px; width: 0.7px; background: rgb(var(--ice-rgb) / 0.07); }
 .fact .lbl { font-size: calc(8.5px * var(--ts)); letter-spacing: 0.22em; }
 .fact-val { display: flex; align-items: center; gap: 7px; font: 500 24px/1.1 var(--font); color: var(--text); white-space: nowrap; }
 .fact-val.chrome { padding-bottom: 2px; }
-.fact-val .flag { --s: 20px; }
-.fact-note { font: 500 calc(9.2px * var(--ts))/1.3 var(--font); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.steps { display: flex; gap: 8px; }
 .btn.step { width: 38px; min-height: 38px; height: 38px; color: var(--text-soft); touch-action: manipulation; }
 .btn.step .icon { width: 17px; height: 17px; }
 .btn.step:disabled { opacity: 0.4; cursor: default; }
-button.fact { cursor: pointer; border-radius: 14px; }
-/* the trip currency is a choice, so it carries a button like the steppers beside it; the whole column opens the list */
-.facts .steps, .cur-btn { margin-top: auto; }
-.cur-btn { min-height: 38px; height: 38px; max-width: 100%; padding: 0 10px 0 13px; gap: 4px; border-radius: 19px; font-size: calc(9.2px * var(--tc)); letter-spacing: 0.12em; pointer-events: none; }
+/* the trip currency is a choice, so its row carries a Change button; the whole row opens the list */
+.cur-row::before { content: ''; position: absolute; top: 0; left: 18px; right: 18px; height: 0.7px; background: rgb(var(--ice-rgb) / 0.07); }
+.cur-row { border-radius: 0 0 var(--r-card, 22px) var(--r-card, 22px); }
+.cur-btn { flex: none; min-height: 38px; height: 38px; padding: 0 12px 0 16px; gap: 6px; border-radius: 19px; font-size: calc(9.2px * var(--tc)); pointer-events: none; }
 .cur-btn .icon.down { width: 13px; height: 13px; transform: rotate(90deg); color: var(--off); }
-button.cur-fact:active .cur-btn { --fill: color-mix(in srgb, var(--light-dark-fill) 94%, #fff); }
-button.cur-fact:focus-visible { outline: 1px solid rgb(var(--light-key-rgb) / 0.6); outline-offset: -4px; }
-button.fact .fact-val .chev { width: 14px; height: 14px; color: var(--off); }
+button.cur-row:active .cur-btn { --fill: color-mix(in srgb, var(--light-dark-fill) 94%, #fff); }
 
 /* ------------------------------------------------------------------ a section of the plan */
 .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 30px 4px 12px; }
 .sec-head .section { padding: 0; }
 .sec-head .share { font: 700 calc(8.8px * var(--ts))/1 var(--font); letter-spacing: 0.2em; color: var(--dim); }
 .sec-card { padding: 12px 0 0; }
-.pay { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 12px; }
-.pay.one { grid-template-columns: 1fr; }
+/* currency and card-or-cash side by side when both fit with room to spare, else one under the other, full width */
+.pay { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 12px; }
+.pay > .seg { flex: 1 1 auto; }
+.pay .seg.sm button { padding: 0 12px; }
 .chooser { padding: 8px 12px 0; }
 .sec-card .list { padding: 4px 0 0; }
 
@@ -312,8 +312,8 @@ button.st-explain:focus-visible { outline: 1px solid rgb(var(--light-key-rgb) / 
 .explain .lbl { display: flex; align-items: center; gap: 7px; margin-bottom: 7px; color: var(--text-soft); }
 .explain .lbl .icon { width: 15px; height: 15px; color: var(--text-soft); }
 .explain p { margin: 0; font: 500 calc(10.4px * var(--ts))/1.5 var(--font); color: var(--muted); }
-.actions { display: flex; gap: 10px; margin-top: 18px; }
-.actions .btn { flex: 1; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.actions .btn { flex: 1 1 auto; padding: 0 14px; }
 .actions .btn.round { flex: none; }
 .btn .icon { width: 17px; height: 17px; }
 .search { margin-bottom: 6px; }
@@ -326,6 +326,7 @@ button.st-explain:focus-visible { outline: 1px solid rgb(var(--light-key-rgb) / 
 
 /* ------------------------------------------------------------------ the pill and the tab bar */
 #pill-slot .pill { z-index: 7; }
+.pill { white-space: nowrap; }
 .pill .icon { width: 17px; height: 17px; }
 .pill.working .icon { animation: turn 900ms linear infinite; }
 @keyframes turn { to { transform: rotate(360deg); } }
