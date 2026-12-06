@@ -119,7 +119,7 @@
         ${faceDisc('plan')}
         <button class="head-words" data-act="open" data-dlg="trip" aria-label="${T('Rename or manage this trip')}">
           <h1 class="title">${esc(t.name)}</h1>
-          <p class="sub">${plural(t.days, 'day')}, ${plural(r.nights, 'night')} · ${plural(t.people, 'person')} · ${T('saved')}${icon('pencil')}</p>
+          <p class="sub">${plural(t.days, 'day')}, ${plural(r.nights, 'night')} · ${plural(t.people, 'person')} · <span class="nw">${T('saved')}${icon('pencil')}</span></p>
         </button>
       </div>
       ${tripBar()}
@@ -753,13 +753,16 @@
   function airlineTable(a, sec, cur, bagsOnly) {
     if (a.id === 'custom') return `<p class="dnote">${T("Type this airline's seat and bag prices in Seats and Bags.")}</p>`;
     const usd = r.rate('USD', cur);
-    const line = (what, label, unit) => {
+    // the fee and how often it's paid on the left; the amount in the section's money, with the airline's dollars under it
+    const line = (what, label, each) => {
       const v = M.airlineFee(a, what, sec.haul);
-      return `<div class="row"><div class="words"><div class="name">${label}</div></div><span class="value">${v ? `~${v} USD${cur !== 'USD' && isFinite(usd) ? ` · ${price(v * usd, cur)} ${esc(cur)}` : ''}${unit}` : T('Included')}</span></div>`;
+      const amount = !v ? T('Included') : cur !== 'USD' && isFinite(usd) ? `~${price(v * usd, cur)} ${esc(cur)}<small>${v} USD</small>` : `~${v} USD`;
+      return `<div class="row"><div class="words"><div class="name">${label}</div>${v ? `<div class="detail">${each}</div>` : ''}</div><span class="value stack">${amount}</span></div>`;
     };
+    const flight = T('Each flight'), way = T('Each way');
     const rows = bagsOnly
-      ? line('bag1', T('First checked bag'), T(' a way')) + line('bag2', T('Second checked bag'), T(' a way')) + line('cabin', T('Cabin bag'), T(' a way'))
-      : line('seat', T('Standard seat'), T(' a flight')) + line('extra', T('Extra legroom'), T(' a flight')) + line('bag1', T('First checked bag'), T(' a way')) + line('cabin', T('Cabin bag'), T(' a way'));
+      ? line('bag1', T('First checked bag'), way) + line('bag2', T('Second checked bag'), way) + line('cabin', T('Cabin bag'), way)
+      : line('seat', T('Standard seat'), flight) + line('extra', T('Extra legroom'), flight) + line('bag1', T('First checked bag'), way) + line('cabin', T('Cabin bag'), way);
     return `<div class="estimates">${rows}</div>`;
   }
 

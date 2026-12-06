@@ -196,6 +196,10 @@ Some choices follow Nova's rules:
   colour-blind eyes sit three places apart. Each slice is also named in the legend and the list below, so colour is
   never the only label.
 
+- **Reading size:** Nova's small text (section titles, rows, values, labels, notes and hints) is drawn at 1.25 times
+  its size, and the words on controls (segmented controls, chips, buttons, the tab bar) at 1.12, so a phone reads it
+  without squinting. Big figures keep Nova's sizes. The two numbers are `--ts` and `--tc` at the top of `css/app.css`.
+
 The font is Futura 100 when it is installed on the device, and otherwise Jost (bundled, SIL OFL; see
 `fonts/JOST-OFL.txt`). Futura 100 is not redistributed.
 
