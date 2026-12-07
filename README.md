@@ -191,8 +191,9 @@ lines under the total, and one colour a category in the summary's bar.
 The motion (`js/motion.js`) follows the car's lights. At start-up the readouts' frames are drawn in their own thin
 grey line while a small bright point runs along them, the accent lines draw out under the total, and the total counts
 up. Pages rise from the bottom while a light opens along the top and glides along the tab bar. A glint runs through a
-switch, a light runs once round a pressed round button, and charts light up from the left. With "reduce motion" on,
-nothing moves.
+switch, a light runs once round a pressed round button, and charts light up from the left. The plan's start-up and the
+summary chart's both end 1.6 s after your finger touches the screen: the count's last figure, and every bar and row of
+the chart together. With "reduce motion" on, nothing moves.
 
 The font is Futura 100 when it is installed on the device, and otherwise Jost (bundled, SIL OFL; see
 `fonts/JOST-OFL.txt`). Futura 100 is not redistributed.

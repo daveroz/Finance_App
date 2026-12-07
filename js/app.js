@@ -970,10 +970,23 @@
     });
   }
 
+  /*
+   * When a tap began: the moment the finger touched the control, not the click, which comes when it lifts (a tenth of
+   * a second later on a phone), so the start-ups end when they should counting from the touch. A press held longer, a
+   * swipe or a key times from its event.
+   */
+  let touch = null;
+  document.addEventListener('pointerdown', (e) => { touch = e.isPrimary ? { t: e.timeStamp, el: e.target } : null; }, true);
+  function tappedAt(el, e) {
+    const t = e && e.timeStamp > 0 ? e.timeStamp : performance.now();
+    if (e && e.type === 'click' && touch && el.contains(touch.el) && t - touch.t >= 0 && t - touch.t <= 300) return touch.t;
+    return t;
+  }
+
   function act(el, e) {
     const a = el.dataset.act, t = trip();
     // when the tap happened: the motion it starts is timed from then, however long the redraw takes
-    const tap = e && e.timeStamp > 0 ? e.timeStamp : performance.now();
+    const tap = tappedAt(el, e);
     switch (a) {
       case 'tab': {
         const to = el.dataset.tab, from = ui.tab;

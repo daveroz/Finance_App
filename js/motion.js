@@ -8,12 +8,17 @@
  */
 (function (root) {
   const EASE = 'cubic-bezier(.2,.8,.2,1)';
+  // an ease-out (quadratic) whose end isn't drawn out: what moves with it looks still only in its last few frames, so
+  // a chart and a figure that end together are seen to end together, when they should
+  const LAND = 'cubic-bezier(.5,1,.89,1)';
+  const land = (t) => 1 - (1 - t) * (1 - t);
   const still = () => root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /*
-   * The clock. Motion that answers a tap counts its delays from the tap itself (`at`), so the time the page takes to
-   * redraw, longer on a slow phone, comes out of the motion instead of being added to it: a start-up still ends when
-   * it should. Without a tap, motion starts with the first frame it is drawn in, the count-ups too.
+   * The clock. Motion that answers a tap counts its delays from the tap itself (`at`; the app gives the moment the
+   * finger touched), so the time the page takes to redraw, longer on a slow phone, comes out of the motion instead of
+   * being added to it: a start-up still ends when it should. Without a tap, motion starts with the first frame it is
+   * drawn in, the count-ups too.
    */
   let zero = null;
   /** Runs `fn`, timing all the motion it starts from the moment `t` (performance.now()'s clock, as an event's timeStamp). */
@@ -64,7 +69,7 @@
         if (!isFinite(live)) { counts.delete(c); continue; }
         if (c.t0 == null) c.t0 = (c.from != null ? c.from : now) + c.delay;
         // the last figure is shown on the frame before the end, never on one after it
-        const t = now + gap >= c.t0 + c.dur ? 1 : Math.max(0, (now - c.t0) / c.dur), k = 1 - Math.pow(1 - t, 3);
+        const t = now + gap >= c.t0 + c.dur ? 1 : Math.max(0, (now - c.t0) / c.dur), k = land(t);
         c.el.textContent = c.format(live * k);
         if (t >= 1) counts.delete(c);
       }
@@ -75,18 +80,18 @@
   // ---------------------------------------------------------------- the summary's chart
   /*
    * Its figure counts up, its bar lights up left to right and its category rows fill, one after another. Each starts
-   * when its own `CHART` time comes, and each finishes at SETTLED after the page starts to rise: the figure's last
-   * count, the bar's last part (with all six categories) and the last row. The plan's driver display settles at the
-   * same moment, so the two pages' start-ups last as long as each other.
+   * when its own `CHART` time comes, and all of them land together at SETTLED after the tap: the figure's last count,
+   * every part of the bar and every row, whatever their number, so the whole chart is seen to settle at once. The
+   * plan's driver display settles at the same moment, so the two pages' start-ups last as long as each other.
    */
   const SETTLED = 1600;
-  const CHART = { count: 300, bar: 420, barStep: 90, rows: 520, rowStep: 80, parts: 6 };
-  const lastEndsAt = (start, step) => SETTLED - start - (CHART.parts - 1) * step; // the duration that ends the last piece at SETTLED
+  const CHART = { count: 300, bar: 420, barStep: 90, rows: 520, rowStep: 80 };
+  const until = (start, step) => (i) => SETTLED - start - i * step; // the duration that ends piece i at SETTLED
   function chart(root, format) {
     if (!root) return;
     countUp(root.querySelector('.sum-fig .total'), format, CHART.count, SETTLED - CHART.count);
-    ignite(root.querySelectorAll('.bar span'), CHART.bar, CHART.barStep, lastEndsAt(CHART.bar, CHART.barStep));
-    fill(root.querySelectorAll('.band-track span'), CHART.rows, CHART.rowStep, lastEndsAt(CHART.rows, CHART.rowStep));
+    ignite(root.querySelectorAll('.bar span'), CHART.bar, CHART.barStep, until(CHART.bar, CHART.barStep));
+    fill(root.querySelectorAll('.band-track span'), CHART.rows, CHART.rowStep, until(CHART.rows, CHART.rowStep));
   }
 
   // ---------------------------------------------------------------- the start-up of the driver display
@@ -164,14 +169,16 @@
   function roll(el) { play(el, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 420 }); }
 
   // ---------------------------------------------------------------- charts
+  // a duration in ms, or for each bar its own: (i) => ms
+  const lasting = (duration, i, ms) => typeof duration === 'function' ? duration(i) : duration || ms;
   /** Bars light up one after another, left to right, with a brief bright flash. */
   function ignite(spans, delay, step, duration) {
     Array.from(spans).forEach((s, i) => play(s, [{ transform: 'scaleX(0)', filter: 'brightness(2.6)' }, { transform: 'scaleX(1)', filter: 'brightness(2.2)', offset: 0.55 },
-      { transform: 'scaleX(1)', filter: 'brightness(1)' }], { duration: duration || 760, delay: (delay || 0) + i * (step == null ? 110 : step) }));
+      { transform: 'scaleX(1)', filter: 'brightness(1)' }], { duration: lasting(duration, i, 760), easing: LAND, delay: (delay || 0) + i * (step == null ? 110 : step) }));
   }
   /** Bars fill from the left. */
   function fill(spans, delay, step, duration) {
-    Array.from(spans).forEach((s, i) => play(s, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: duration || 820, delay: (delay || 0) + i * (step == null ? 90 : step) }));
+    Array.from(spans).forEach((s, i) => play(s, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: lasting(duration, i, 820), easing: LAND, delay: (delay || 0) + i * (step == null ? 90 : step) }));
   }
 
   root.Motion = { at, boot, chart, countUp, pageIn, rise, navigate, glint, ring, roll, ignite, fill, still, SETTLED };
