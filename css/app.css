@@ -170,9 +170,9 @@ button.row:active, button.row.on { background: rgb(var(--ice-rgb) / 0.035); }
 .st-words { flex: 1; min-width: 0; }
 .st-note { display: block; font: 500 calc(9.2px * var(--ts))/1.35 var(--font); color: var(--dim); margin-top: 5px; }
 /* a foreign section's fee note: one tap explains the fee */
-button.st-explain { all: unset; display: inline-flex; align-items: center; gap: 5px; margin-top: 5px; cursor: pointer;
+button.st-explain { all: unset; display: block; margin-top: 5px; cursor: pointer;
   font: 500 calc(9.2px * var(--ts))/1.35 var(--font); color: var(--muted); border-radius: 6px; -webkit-tap-highlight-color: transparent; }
-button.st-explain .info { width: 13px; height: 13px; flex: none; color: var(--muted); }
+button.st-explain .info { display: inline-block; width: 13px; height: 13px; margin-left: 5px; vertical-align: -2px; color: var(--muted); }
 button.st-explain:focus-visible { outline: 1px solid rgb(var(--light-key-rgb) / 0.6); outline-offset: 2px; }
 .st-fig { font-size: 18.5px; white-space: nowrap; padding-bottom: 2px; }
 .subtotal .unit { width: 36px; padding-top: 3px; }

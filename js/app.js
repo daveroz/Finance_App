@@ -32,6 +32,11 @@
   const homeName = (h) => h.split(' · ').map((x) => T(x)).join(' · ');
   const aName = (a) => (a.id === 'custom' ? T(a.name) : a.name);
   const curName = (code, fallback) => I.currencyName(code, fallback);
+  // an icon that follows a note's last word, on whichever line that word lands, and never on a line of its own
+  const tailIcon = (text, ic) => {
+    const at = text.lastIndexOf(' ') + 1;
+    return `${text.slice(0, at)}<span class="nw">${text.slice(at)}${ic}</span>`;
+  };
   const roundTo = (v, cur) => { const f = Math.pow(10, dpOf(cur)); return Math.round(v * f) / f; };
   /** Groups thousands with commas while typing; a typed point stays (Nova: 1,250,000.5). */
   function group(raw, places) {
@@ -203,7 +208,7 @@
           <div class="list">${rows.join('')}</div>
           <div class="subtotal">
             <div class="st-words"><span class="lbl">${T('Subtotal')}</span>${s.foreign && isFinite(s.home)
-              ? `<button class="st-note st-explain" data-act="open" data-dlg="fees" data-pay="${sec.pay}" aria-label="${note}. ${sec.pay === 'cash' ? T('Set the cash rate') : T('What is the card fee?')}">${note}${icon('info', { cls: 'info' })}</button>`
+              ? `<button class="st-note st-explain" data-act="open" data-dlg="fees" data-pay="${sec.pay}" aria-label="${note}. ${sec.pay === 'cash' ? T('Set the cash rate') : T('What is the card fee?')}">${tailIcon(note, icon('info', { cls: 'info' }))}</button>`
               : `<span class="st-note">${note}</span>`}</div>
             <span class="chrome st-fig">${money(s.home * r.rate(h, disp))}</span><span class="unit">${esc(disp)}</span>
           </div>
