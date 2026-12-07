@@ -84,8 +84,8 @@
    * every part of the bar and every row, whatever their number, so the whole chart is seen to settle at once. The
    * plan's driver display settles at the same moment, so the two pages' start-ups last as long as each other.
    */
-  const SETTLED = 1600;
-  const CHART = { count: 300, bar: 420, barStep: 90, rows: 520, rowStep: 80 };
+  const SETTLED = 1200;
+  const CHART = { count: 225, bar: 315, barStep: 70, rows: 390, rowStep: 60 };
   const until = (start, step) => (i) => SETTLED - start - i * step; // the duration that ends piece i at SETTLED
   function chart(root, format) {
     if (!root) return;
@@ -103,11 +103,11 @@
   const CLIP = { L: ['inset(0 0 0 100%)', 'inset(0 0 0 0)'], R: ['inset(0 100% 0 0)', 'inset(0 0 0 0)'],
     U: ['inset(100% 0 0 0)', 'inset(0 0 0 0)'], D: ['inset(0 0 100% 0)', 'inset(0 0 0 0)'] };
   const HEAD = { L: 'left', R: 'right', U: 'top', D: 'bottom' };
-  const PHASE = [[160, 'ease-in', 0], [460, 'linear', 160], [220, 'ease-out', 620]];
+  const PHASE = [[120, 'ease-in', 0], [350, 'linear', 120], [170, 'ease-out', 470]];
 
   function boot(hero, format) {
     if (!hero) return;
-    const D = 260;
+    const D = 200;
     for (const fe of hero.querySelectorAll('.fe')) {
       const way = fe.dataset.way, [dur, easing, at] = PHASE[+fe.dataset.phase || 0], delay = D + at;
       play(fe, CLIP[way].map((c) => ({ clipPath: c })), { duration: dur, easing, delay });
@@ -119,13 +119,13 @@
         run(head, [{ opacity: 1 }, { opacity: 1, offset: fe.dataset.phase === '2' ? 0.7 : 0.999 }, { opacity: 0 }], { duration: dur, delay, fill: 'backwards' });
       }
     }
-    for (const line of hero.querySelectorAll('.hero-unit .line')) play(line, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 460, easing: 'linear', delay: 420 });
-    for (const n of hero.querySelectorAll('.ro-name')) play(n, fadeIn, { duration: 420, easing: 'ease', delay: D + 480 });
-    for (const v of hero.querySelectorAll('.ro-val')) play(v, lightUp, { duration: 480, easing: 'ease', delay: D + 520 });
-    for (const w of hero.querySelectorAll('.hero-lbl, .hero-unit .unit')) play(w, fadeIn, { duration: 400, easing: 'ease', delay: 560 });
+    for (const line of hero.querySelectorAll('.hero-unit .line')) play(line, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 350, easing: 'linear', delay: 315 });
+    for (const n of hero.querySelectorAll('.ro-name')) play(n, fadeIn, { duration: 320, easing: 'ease', delay: D + 360 });
+    for (const v of hero.querySelectorAll('.ro-val')) play(v, lightUp, { duration: 360, easing: 'ease', delay: D + 390 });
+    for (const w of hero.querySelectorAll('.hero-lbl, .hero-unit .unit')) play(w, fadeIn, { duration: 300, easing: 'ease', delay: 420 });
     const total = hero.querySelector('.hero-total');
-    play(total, lightUp, { duration: 520, easing: 'ease', delay: 660 });
-    countUp(total, format, 660, SETTLED - 660); // done as the summary's chart settles
+    play(total, lightUp, { duration: 390, easing: 'ease', delay: 495 });
+    countUp(total, format, 495, SETTLED - 495); // done as the summary's chart settles
   }
 
   // ---------------------------------------------------------------- pages

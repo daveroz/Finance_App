@@ -885,7 +885,7 @@
       if (!e.isIntersecting || litParts.has(e.target)) continue;
       litParts.add(e.target);
       partsIO.unobserve(e.target);
-      MO.ignite(e.target.children, 120, 110);
+      MO.ignite(e.target.children, 120, 80, 640); // done within 1.2 s, with five parts or six
     }
   }) : null;
   function watchParts() {
