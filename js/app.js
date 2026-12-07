@@ -861,12 +861,7 @@
   /** The plan's driver display starts up, as the car's does. */
   const bootHero = () => MO.boot($('#page-plan .hero'), money);
   /** The summary's figure counts up, its bar lights up left to right and its rows fill. */
-  function summaryIn(root) {
-    if (!root) return;
-    MO.countUp($('.sum-fig .total', root), money, 300, 1000);
-    MO.ignite($$('.bar span', root), 420, 110);
-    MO.fill($$('.band-track span', root), 560, 90);
-  }
+  const summaryIn = (root) => MO.chart(root, money);
   /** What a page does as it comes into view, after rising. */
   function arrive(tab) {
     if (tab === 'plan') bootHero();

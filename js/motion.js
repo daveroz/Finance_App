@@ -47,6 +47,21 @@
     });
   }
 
+  // ---------------------------------------------------------------- the summary's chart
+  /*
+   * Its figure counts up, its bar lights up left to right and its category rows fill, one after another. It has
+   * settled when the last row is full: SETTLED after its page starts to rise. The plan's driver display settles at
+   * the same moment, so the two pages' start-ups last as long as each other.
+   */
+  const CHART = { count: 300, countFor: 1000, bar: 420, barStep: 110, rows: 560, rowStep: 90, rowFor: 820, rowCount: 6 };
+  const SETTLED = CHART.rows + (CHART.rowCount - 1) * CHART.rowStep + CHART.rowFor; // 1830 ms
+  function chart(root, format) {
+    if (!root) return;
+    countUp(root.querySelector('.sum-fig .total'), format, CHART.count, CHART.countFor);
+    ignite(root.querySelectorAll('.bar span'), CHART.bar, CHART.barStep);
+    fill(root.querySelectorAll('.band-track span'), CHART.rows, CHART.rowStep);
+  }
+
   // ---------------------------------------------------------------- the start-up of the driver display
   /*
    * The light appears on the inner sides of the four readouts at once, runs out along their top and bottom edges as
@@ -78,7 +93,7 @@
     for (const w of hero.querySelectorAll('.hero-lbl, .hero-unit .unit')) play(w, fadeIn, { duration: 400, easing: 'ease', delay: 560 });
     const total = hero.querySelector('.hero-total');
     play(total, lightUp, { duration: 520, easing: 'ease', delay: 660 });
-    countUp(total, format, 660, 1000);
+    countUp(total, format, 660, SETTLED - 660); // done as the summary's chart settles
   }
 
   // ---------------------------------------------------------------- pages
@@ -129,8 +144,8 @@
   }
   /** Bars fill from the left. */
   function fill(spans, delay, step) {
-    Array.from(spans).forEach((s, i) => play(s, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 820, delay: (delay || 0) + i * (step == null ? 90 : step) }));
+    Array.from(spans).forEach((s, i) => play(s, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: CHART.rowFor, delay: (delay || 0) + i * (step == null ? 90 : step) }));
   }
 
-  root.Motion = { boot, countUp, pageIn, rise, navigate, glint, ring, roll, ignite, fill, still };
+  root.Motion = { boot, chart, countUp, pageIn, rise, navigate, glint, ring, roll, ignite, fill, still, SETTLED };
 })(typeof window !== 'undefined' ? window : globalThis);
