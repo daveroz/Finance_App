@@ -1181,6 +1181,25 @@
   function liveCurrencies() { return Array.from(new Set(S.trips.map((t) => t.currency).concat(['USD']))); }
 
   // ---------------------------------------------------------------- events
+  /*
+   * A light tick under the finger as a button or a switch answers: 'tap' for a button, 'switch' for a switch's lit
+   * frame moving, 'step' for each repeat of a held stepper. In the app it is the phone's own touch feedback, so it
+   * follows its touch-feedback setting; in a browser that can vibrate, the shortest buzz.
+   */
+  function feel(kind) {
+    try {
+      if (window.TripAndroid && window.TripAndroid.feel) window.TripAndroid.feel(kind);
+      else if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(kind === 'tap' ? 8 : 5);
+    } catch (err) { /* nothing to vibrate with */ }
+  }
+  /** The tick for a tap on `el`, unless the tap changes nothing: a switch's choice or the open trip, tapped again. */
+  function feelTap(el, e) {
+    const sw = el.closest('.seg');
+    if ((sw || el.dataset.act === 'switch-trip') && el.getAttribute('aria-pressed') === 'true') return;
+    if (el.dataset.act === 'step' && holdFired && e.detail !== 0) return; // the hold has ticked already
+    feel(sw ? 'switch' : 'tap');
+  }
+
   let holdTimer = 0, holdFired = false;
   let swallowClick = false; // the click that ends a swipe across a switch
   document.addEventListener('click', (e) => {
@@ -1188,6 +1207,7 @@
     const el = e.target.closest('[data-act]');
     if (!el || el.disabled) return;
     if (el.closest('.layer') === null && ui.dialog && el.dataset.act !== 'close') return;
+    feelTap(el, e);
     const round = e.target.closest('.btn.round');
     if (round && !round.disabled) MO.ring(round);
     const sw = el.closest('.seg');
@@ -1212,6 +1232,7 @@
     swallowClick = true;
     setTimeout(() => { swallowClick = false; }, 350);
     if (!next || next === btns[at] || next.disabled || (ui.dialog && !sw.closest('.layer'))) return;
+    feel('switch');
     act(next, e);
     if (sw.isConnected) MO.glint($('.seg-pill', sw));
   });
@@ -1223,7 +1244,7 @@
     if (!el || el.disabled || e.button !== 0) return;
     holdFired = false;
     clearTimeout(holdTimer);
-    const again = (delay) => { holdTimer = setTimeout(() => { holdFired = true; const live = document.querySelector(`[data-act="step"][data-field="${el.dataset.field}"][data-d="${el.dataset.d}"]`); if (live && !live.disabled && step(live) !== false) again(70); }, delay); };
+    const again = (delay) => { holdTimer = setTimeout(() => { holdFired = true; const live = document.querySelector(`[data-act="step"][data-field="${el.dataset.field}"][data-d="${el.dataset.d}"]`); if (live && !live.disabled && step(live) !== false) { feel('step'); again(70); } }, delay); };
     again(420);
   });
   const stopHold = () => clearTimeout(holdTimer); // holdFired stays set so the click that ends a hold doesn't step again

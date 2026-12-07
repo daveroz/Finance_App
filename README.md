@@ -195,6 +195,10 @@ switch, a light runs once round a pressed round button, and charts light up from
 summary chart's both end 1.6 s after your finger touches the screen: the count's last figure, and every bar and row of
 the chart together. With "reduce motion" on, nothing moves.
 
+Buttons and switches answer with a light tick under the finger: in the app it is the phone's own touch feedback (the
+kind its keyboard gives), so it follows Settings, Sound and vibration, and needs no permission. A switch ticks only
+when its choice moves, and a held stepper ticks with each step.
+
 The font is Futura 100 when it is installed on the device, and otherwise Jost (bundled, SIL OFL; see
 `fonts/JOST-OFL.txt`). Futura 100 is not redistributed.
 

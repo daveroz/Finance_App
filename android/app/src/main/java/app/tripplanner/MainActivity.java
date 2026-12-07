@@ -5,7 +5,9 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.HapticFeedbackConstants;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -124,6 +126,22 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String locale() {
             return getResources().getConfiguration().getLocales().toLanguageTags();
+        }
+
+        /** A light tick as a button or a switch answers: the phone's own touch feedback, the kind its keyboard and
+         *  settings give, so it follows Settings, Sound and vibration, and asks for no permission. "tap" for a
+         *  button, "switch" for a switch's lit frame moving, "step" for each repeat of a held stepper. */
+        @JavascriptInterface
+        public void feel(String kind) {
+            final int tick;
+            if ("switch".equals(kind)) {
+                tick = Build.VERSION.SDK_INT >= 34 ? HapticFeedbackConstants.SEGMENT_TICK : HapticFeedbackConstants.CONTEXT_CLICK;
+            } else if ("step".equals(kind)) {
+                tick = Build.VERSION.SDK_INT >= 34 ? HapticFeedbackConstants.SEGMENT_FREQUENT_TICK : HapticFeedbackConstants.CLOCK_TICK;
+            } else {
+                tick = HapticFeedbackConstants.CONTEXT_CLICK;
+            }
+            web.post(() -> web.performHapticFeedback(tick));
         }
 
         /** Export: the system's "save as" screen, then the backup is written where the user chose. */
