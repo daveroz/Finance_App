@@ -10,23 +10,43 @@
   const EASE = 'cubic-bezier(.2,.8,.2,1)';
   const still = () => root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  /*
+   * The clock. Motion that answers a tap counts its delays from the tap itself (`at`), so the time the page takes to
+   * redraw, longer on a slow phone, comes out of the motion instead of being added to it: a start-up still ends when
+   * it should. Without a tap, motion starts with the first frame it is drawn in, the count-ups too.
+   */
+  let zero = null;
+  /** Runs `fn`, timing all the motion it starts from the moment `t` (performance.now()'s clock, as an event's timeStamp). */
+  function at(t, fn) {
+    const before = zero;
+    zero = isFinite(t) && t > 0 && t <= performance.now() ? t : null;
+    try { fn(); } finally { zero = before; }
+  }
+  function run(el, frames, o) {
+    const a = el.animate(frames, o);
+    if (zero != null && root.document && document.timeline) a.startTime = zero; // the same clock as performance.now()
+    return a;
+  }
+
   /** Plays keyframes on an element after cancelling what it was playing; holds the first frame through any delay. */
   function play(el, frames, o) {
     if (!el || !el.animate || still()) return null;
     for (const a of el.getAnimations ? el.getAnimations() : []) if (!o || !o.pseudoElement || a.effect && a.effect.pseudoElement === o.pseudoElement) a.cancel();
-    return el.animate(frames, Object.assign({ easing: EASE, fill: 'backwards' }, o));
+    return run(el, frames, Object.assign({ easing: EASE, fill: 'backwards' }, o));
   }
   const fadeIn = [{ opacity: 0 }, { opacity: 1 }];
   const lightUp = [{ opacity: 0, filter: 'blur(4px)' }, { opacity: 1, filter: 'blur(0)' }];
 
   // ---------------------------------------------------------------- numbers that count up
   const counts = new Set();
+  const FRAME = 17; // ms, one frame at 60 Hz
   /** Counts an element's figure up from nothing; it reads its target from data-n each frame, so a redraw midway is fine. */
   function countUp(el, format, delay, duration) {
     if (!el) return;
     for (const c of counts) if (c.el === el) counts.delete(c);
     if (still()) return;
-    const c = { el, format, t0: performance.now() + (delay || 0), dur: duration || 1000 };
+    // from the tap, or else from the first frame, as the animations beside it start
+    const c = { el, format, from: zero, delay: delay || 0, t0: null, dur: duration || 1000 };
     counts.add(c);
     el.textContent = format(0);
     tick();
@@ -35,11 +55,16 @@
   function tick() {
     if (ticking) return;
     ticking = true;
+    let prev = 0;
     requestAnimationFrame(function frame(now) {
+      const gap = prev ? Math.max(FRAME, now - prev) : FRAME; // how far off the next frame is likely to be
+      prev = now;
       for (const c of counts) {
         const live = c.el.isConnected ? +c.el.dataset.n : NaN;
         if (!isFinite(live)) { counts.delete(c); continue; }
-        const t = Math.max(0, Math.min(1, (now - c.t0) / c.dur)), k = 1 - Math.pow(1 - t, 3);
+        if (c.t0 == null) c.t0 = (c.from != null ? c.from : now) + c.delay;
+        // the last figure is shown on the frame before the end, never on one after it
+        const t = now + gap >= c.t0 + c.dur ? 1 : Math.max(0, (now - c.t0) / c.dur), k = 1 - Math.pow(1 - t, 3);
         c.el.textContent = c.format(live * k);
         if (t >= 1) counts.delete(c);
       }
@@ -86,7 +111,7 @@
         // the head runs with its edge's easing; its fade keeps its own linear clock: out at once at a corner, where
         // the next edge's head takes over, slowly where the light closes
         play(head, [{ [side]: '100%' }, { [side]: '0%' }], { duration: dur, easing, delay });
-        head.animate([{ opacity: 1 }, { opacity: 1, offset: fe.dataset.phase === '2' ? 0.7 : 0.999 }, { opacity: 0 }], { duration: dur, delay, fill: 'backwards' });
+        run(head, [{ opacity: 1 }, { opacity: 1, offset: fe.dataset.phase === '2' ? 0.7 : 0.999 }, { opacity: 0 }], { duration: dur, delay, fill: 'backwards' });
       }
     }
     for (const line of hero.querySelectorAll('.hero-unit .line')) play(line, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 460, easing: 'linear', delay: 420 });
@@ -149,5 +174,5 @@
     Array.from(spans).forEach((s, i) => play(s, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: duration || 820, delay: (delay || 0) + i * (step == null ? 90 : step) }));
   }
 
-  root.Motion = { boot, chart, countUp, pageIn, rise, navigate, glint, ring, roll, ignite, fill, still, SETTLED };
+  root.Motion = { at, boot, chart, countUp, pageIn, rise, navigate, glint, ring, roll, ignite, fill, still, SETTLED };
 })(typeof window !== 'undefined' ? window : globalThis);

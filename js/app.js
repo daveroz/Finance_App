@@ -958,18 +958,22 @@
   }
 
   /** Opens a trip on the plan: the plan rises, and its display starts up. */
-  function openOnPlan(id) {
+  function openOnPlan(id, tap) {
     const from = ui.tab;
     if (id) S.open(id);
     ui.tab = 'plan'; ui.scroll.plan = 0;
     render(); window.scrollTo(0, 0); centreChip(false);
     relightParts();
-    goTo('plan', from);
-    if (wideMQ.matches) summaryIn($('#side'));
+    MO.at(tap, () => {
+      goTo('plan', from);
+      if (wideMQ.matches) summaryIn($('#side'));
+    });
   }
 
   function act(el, e) {
     const a = el.dataset.act, t = trip();
+    // when the tap happened: the motion it starts is timed from then, however long the redraw takes
+    const tap = e && e.timeStamp > 0 ? e.timeStamp : performance.now();
     switch (a) {
       case 'tab': {
         const to = el.dataset.tab, from = ui.tab;
@@ -978,7 +982,7 @@
         ui.tab = to;
         render();
         window.scrollTo(0, ui.scroll[to] || 0);
-        goTo(to, from);
+        MO.at(tap, () => goTo(to, from));
         if (to === 'rates') R.refresh(home(), liveCurrencies(), false);
         return;
       }
@@ -986,15 +990,17 @@
         S.settings.display = el.dataset.val;
         S.save(); render();
         const hero = $('#page-plan .hero');
-        MO.countUp($('.hero-total', hero), money, 0, 700);
-        for (const v of $$('.ro-val', hero)) MO.roll(v);
+        MO.at(tap, () => {
+          MO.countUp($('.hero-total', hero), money, 0, 700);
+          for (const v of $$('.ro-val', hero)) MO.roll(v);
+        });
         return;
       }
       case 'per':
         if (ui.per === el.dataset.val) return;
         ui.per = el.dataset.val;
         render();
-        for (const root of [$('#page-summary'), $('#side')]) MO.countUp($('.sum-fig .total', root), money, 0, 700);
+        MO.at(tap, () => { for (const root of [$('#page-summary'), $('#side')]) MO.countUp($('.sum-fig .total', root), money, 0, 700); });
         return;
       case 'set': {
         const obj = targetOf(el);
@@ -1094,7 +1100,7 @@
         render();
         return;
       case 'open-trip':
-        openOnPlan(el.dataset.id);
+        openOnPlan(el.dataset.id, tap);
         return;
       case 'switch-trip': {
         if (el.dataset.id === S.active.id) return;
@@ -1105,9 +1111,11 @@
         relightParts();
         const page = $('#page-' + ui.tab);
         MO.glint($('.strip-frame', page));
-        MO.rise(Array.from(page.children).slice(2, 10), 60);
-        arrive(ui.tab);
-        if (wideMQ.matches) summaryIn($('#side'));
+        MO.at(tap, () => {
+          MO.rise(Array.from(page.children).slice(2, 10), 60);
+          arrive(ui.tab);
+          if (wideMQ.matches) summaryIn($('#side'));
+        });
         return;
       }
       case 'dup-trip': {
@@ -1127,7 +1135,7 @@
         return;
       case 'new-trip':
         S.add(D.blankTrip(home(), trip().currency, T));
-        openOnPlan(null);
+        openOnPlan(null, tap);
         openDialog({ type: 'trip', focus: 'input[data-field="name"]' });
         return;
       case 'export': {
@@ -1191,7 +1199,7 @@
     swallowClick = true;
     setTimeout(() => { swallowClick = false; }, 350);
     if (!next || next === btns[at] || next.disabled || (ui.dialog && !sw.closest('.layer'))) return;
-    act(next, null);
+    act(next, e);
     if (sw.isConnected) MO.glint($('.seg-pill', sw));
   });
   document.addEventListener('pointercancel', () => { swipe = null; });
