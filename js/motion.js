@@ -49,17 +49,19 @@
 
   // ---------------------------------------------------------------- the summary's chart
   /*
-   * Its figure counts up, its bar lights up left to right and its category rows fill, one after another. It has
-   * settled when the last row is full: SETTLED after its page starts to rise. The plan's driver display settles at
-   * the same moment, so the two pages' start-ups last as long as each other.
+   * Its figure counts up, its bar lights up left to right and its category rows fill, one after another. Each starts
+   * when its own `CHART` time comes, and each finishes at SETTLED after the page starts to rise: the figure's last
+   * count, the bar's last part (with all six categories) and the last row. The plan's driver display settles at the
+   * same moment, so the two pages' start-ups last as long as each other.
    */
-  const CHART = { count: 300, countFor: 1000, bar: 420, barStep: 110, rows: 560, rowStep: 90, rowFor: 820, rowCount: 6 };
-  const SETTLED = CHART.rows + (CHART.rowCount - 1) * CHART.rowStep + CHART.rowFor; // 1830 ms
+  const SETTLED = 1600;
+  const CHART = { count: 300, bar: 420, barStep: 90, rows: 520, rowStep: 80, parts: 6 };
+  const lastEndsAt = (start, step) => SETTLED - start - (CHART.parts - 1) * step; // the duration that ends the last piece at SETTLED
   function chart(root, format) {
     if (!root) return;
-    countUp(root.querySelector('.sum-fig .total'), format, CHART.count, CHART.countFor);
-    ignite(root.querySelectorAll('.bar span'), CHART.bar, CHART.barStep);
-    fill(root.querySelectorAll('.band-track span'), CHART.rows, CHART.rowStep);
+    countUp(root.querySelector('.sum-fig .total'), format, CHART.count, SETTLED - CHART.count);
+    ignite(root.querySelectorAll('.bar span'), CHART.bar, CHART.barStep, lastEndsAt(CHART.bar, CHART.barStep));
+    fill(root.querySelectorAll('.band-track span'), CHART.rows, CHART.rowStep, lastEndsAt(CHART.rows, CHART.rowStep));
   }
 
   // ---------------------------------------------------------------- the start-up of the driver display
@@ -138,13 +140,13 @@
 
   // ---------------------------------------------------------------- charts
   /** Bars light up one after another, left to right, with a brief bright flash. */
-  function ignite(spans, delay, step) {
+  function ignite(spans, delay, step, duration) {
     Array.from(spans).forEach((s, i) => play(s, [{ transform: 'scaleX(0)', filter: 'brightness(2.6)' }, { transform: 'scaleX(1)', filter: 'brightness(2.2)', offset: 0.55 },
-      { transform: 'scaleX(1)', filter: 'brightness(1)' }], { duration: 760, delay: (delay || 0) + i * (step == null ? 110 : step) }));
+      { transform: 'scaleX(1)', filter: 'brightness(1)' }], { duration: duration || 760, delay: (delay || 0) + i * (step == null ? 110 : step) }));
   }
   /** Bars fill from the left. */
-  function fill(spans, delay, step) {
-    Array.from(spans).forEach((s, i) => play(s, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: CHART.rowFor, delay: (delay || 0) + i * (step == null ? 90 : step) }));
+  function fill(spans, delay, step, duration) {
+    Array.from(spans).forEach((s, i) => play(s, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: duration || 820, delay: (delay || 0) + i * (step == null ? 90 : step) }));
   }
 
   root.Motion = { boot, chart, countUp, pageIn, rise, navigate, glint, ring, roll, ignite, fill, still, SETTLED };
