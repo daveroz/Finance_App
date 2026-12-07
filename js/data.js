@@ -14,13 +14,11 @@
     { id: 'insurance', name: 'Travel insurance', icon: 'status', line: 'Medical and trip cover' },
   ];
 
-  /** The chart's colours (the donut's slices), one hue per category, fixed (never by rank): blue, magenta, yellow, violet, aqua,
-   *  orange. Validated on the glass (#090B12) as a categorical set: OKLCH L 0.48-0.70, chroma >= 0.1, every pair up
-   *  to two places apart >= 10 Delta E under each colour-blindness simulation and >= 19 for normal vision, each
-   *  >= 3 : 1 against the glass. The order keeps the two pairs that collide under colour blindness (magenta and aqua,
-   *  yellow and orange) three places apart, so they are rarely next to each other on the ring. Nova's own green and amber are left
-   *  out: they are its status signals. */
-  const LAMPS = ['#4A9FEC', '#E65595', '#C99417', '#9584EE', '#16AD8E', '#E8702F'];
+  /** The chart's colours, one a category, fixed (never by rank), from the user's palette: clay, slate, sage, sand,
+   *  rust, taupe. Only the chosen category shows its colour (the rest dim to steps of grey), so no two of them have to
+   *  be told apart side by side; each is light enough to read on the black cards. css/app.css repeats them as --cat-0
+   *  to --cat-5. */
+  const LAMPS = ['#C18B68', '#718096', '#AAA58C', '#D6C3A5', '#A96C49', '#847773'];
 
   /** Currencies: code, name, the country whose round flag stands for it, decimals shown on small amounts. */
   const CURRENCIES = [

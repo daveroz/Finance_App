@@ -1,0 +1,136 @@
+/*
+ * The planner's motion, after the car's lights and its start-up: lines drawn out from the middle, frames traced by a
+ * small bright point that leaves the frame's own grey line behind, the figure counting up, pages rising from the
+ * bottom, a light opening along the top and gliding along the tab bar, a glint through a switch, a light running
+ * once round a round button. All of it with the Web Animations API, so the page's redraws (js/morph.js rewrites
+ * attributes) never cut an animation short, and every animation ends where the page already is: nothing is left
+ * applied afterwards. With "reduce motion" on, nothing moves and numbers show straight away.
+ */
+(function (root) {
+  const EASE = 'cubic-bezier(.2,.8,.2,1)';
+  const still = () => root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /** Plays keyframes on an element after cancelling what it was playing; holds the first frame through any delay. */
+  function play(el, frames, o) {
+    if (!el || !el.animate || still()) return null;
+    for (const a of el.getAnimations ? el.getAnimations() : []) if (!o || !o.pseudoElement || a.effect && a.effect.pseudoElement === o.pseudoElement) a.cancel();
+    return el.animate(frames, Object.assign({ easing: EASE, fill: 'backwards' }, o));
+  }
+  const fadeIn = [{ opacity: 0 }, { opacity: 1 }];
+  const lightUp = [{ opacity: 0, filter: 'blur(4px)' }, { opacity: 1, filter: 'blur(0)' }];
+
+  // ---------------------------------------------------------------- numbers that count up
+  const counts = new Set();
+  /** Counts an element's figure up from nothing; it reads its target from data-n each frame, so a redraw midway is fine. */
+  function countUp(el, format, delay, duration) {
+    if (!el) return;
+    for (const c of counts) if (c.el === el) counts.delete(c);
+    if (still()) return;
+    const c = { el, format, t0: performance.now() + (delay || 0), dur: duration || 1000 };
+    counts.add(c);
+    el.textContent = format(0);
+    tick();
+  }
+  let ticking = false;
+  function tick() {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function frame(now) {
+      for (const c of counts) {
+        const live = c.el.isConnected ? +c.el.dataset.n : NaN;
+        if (!isFinite(live)) { counts.delete(c); continue; }
+        const t = Math.max(0, Math.min(1, (now - c.t0) / c.dur)), k = 1 - Math.pow(1 - t, 3);
+        c.el.textContent = c.format(live * k);
+        if (t >= 1) counts.delete(c);
+      }
+      if (counts.size) requestAnimationFrame(frame); else ticking = false;
+    });
+  }
+
+  // ---------------------------------------------------------------- the start-up of the driver display
+  /*
+   * The light appears on the inner sides of the four readouts at once, runs out along their top and bottom edges as
+   * the accent lines under the figure draw out with it, and closes on their outer sides; then the words, the
+   * readings and the total, which counts up.
+   */
+  const CLIP = { L: ['inset(0 0 0 100%)', 'inset(0 0 0 0)'], R: ['inset(0 100% 0 0)', 'inset(0 0 0 0)'],
+    U: ['inset(100% 0 0 0)', 'inset(0 0 0 0)'], D: ['inset(0 0 100% 0)', 'inset(0 0 0 0)'] };
+  const HEAD = { L: 'left', R: 'right', U: 'top', D: 'bottom' };
+  const PHASE = [[160, 'ease-in', 0], [460, 'linear', 160], [220, 'ease-out', 620]];
+
+  function boot(hero, format) {
+    if (!hero) return;
+    const D = 260;
+    for (const fe of hero.querySelectorAll('.fe')) {
+      const way = fe.dataset.way, [dur, easing, at] = PHASE[+fe.dataset.phase || 0], delay = D + at;
+      play(fe, CLIP[way].map((c) => ({ clipPath: c })), { duration: dur, easing, delay });
+      const head = fe.querySelector('.fh'), side = HEAD[way];
+      if (head && !still()) {
+        // the head runs with its edge's easing; its fade keeps its own linear clock: out at once at a corner, where
+        // the next edge's head takes over, slowly where the light closes
+        play(head, [{ [side]: '100%' }, { [side]: '0%' }], { duration: dur, easing, delay });
+        head.animate([{ opacity: 1 }, { opacity: 1, offset: fe.dataset.phase === '2' ? 0.7 : 0.999 }, { opacity: 0 }], { duration: dur, delay, fill: 'backwards' });
+      }
+    }
+    for (const line of hero.querySelectorAll('.hero-unit .line')) play(line, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 460, easing: 'linear', delay: 420 });
+    for (const n of hero.querySelectorAll('.ro-name')) play(n, fadeIn, { duration: 420, easing: 'ease', delay: D + 480 });
+    for (const v of hero.querySelectorAll('.ro-val')) play(v, lightUp, { duration: 480, easing: 'ease', delay: D + 520 });
+    for (const w of hero.querySelectorAll('.hero-lbl, .hero-unit .unit')) play(w, fadeIn, { duration: 400, easing: 'ease', delay: 560 });
+    const total = hero.querySelector('.hero-total');
+    play(total, lightUp, { duration: 520, easing: 'ease', delay: 660 });
+    countUp(total, format, 660, 1000);
+  }
+
+  // ---------------------------------------------------------------- pages
+  /** Blocks rise into place one after another. */
+  function rise(els, delay) {
+    Array.from(els || []).forEach((el, i) => play(el, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 560, delay: (delay || 0) + i * 45 }));
+  }
+  /** A page rises from the bottom as it fades in, its blocks following one after another. */
+  function pageIn(page) {
+    if (!page) return;
+    play(page, [{ opacity: 0, transform: 'translateY(28px)' }, { opacity: 1, transform: 'none' }], { duration: 520 });
+    rise(Array.from(page.children).slice(0, 12), 0);
+  }
+  /** The light opening along the top from the chosen tab (`origin`, a fraction of the width), and gliding along the
+   *  tab bar from the last one. */
+  function navigate(sweep, glide, from, to, count, origin) {
+    if (sweep) {
+      sweep.style.transformOrigin = `${(origin == null ? (to + 0.5) / count : origin) * 100}% 50%`;
+      play(sweep, [{ transform: 'scaleX(0)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1, offset: 0.6 }, { transform: 'scaleX(1)', opacity: 0 }], { duration: 720 });
+    }
+    if (glide) {
+      play(glide, [{ transform: `translateX(${from * 100}%)`, opacity: 0 }, { opacity: 1, offset: 0.15 }, { transform: `translateX(${to * 100}%)`, opacity: 1, offset: 0.7 },
+        { transform: `translateX(${to * 100}%)`, opacity: 0 }], { duration: 900, easing: 'ease' });
+    }
+  }
+
+  // ---------------------------------------------------------------- controls
+  /** A glint running through a switch's lit frame. */
+  function glint(frame) {
+    const g = frame && (frame.querySelector('.glint') || frame);
+    play(g, [{ transform: 'translateX(0)', opacity: 1 }, { transform: 'translateX(320%)', opacity: 0 }], { duration: 760 });
+  }
+  /** A round button dips, and a light runs once round its ring. */
+  function ring(btn) {
+    if (!btn) return;
+    play(btn, [{ transform: 'scale(.88)' }, { transform: 'scale(1)' }], { duration: 300 });
+    play(btn, [{ opacity: 1, transform: 'rotate(-90deg)' }, { opacity: 1, offset: 0.75 }, { opacity: 0, transform: 'rotate(270deg)' }],
+      { duration: 760, easing: 'ease-out', pseudoElement: '::after' });
+  }
+  /** A number rolls up into place. */
+  function roll(el) { play(el, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 420 }); }
+
+  // ---------------------------------------------------------------- charts
+  /** Bars light up one after another, left to right, with a brief bright flash. */
+  function ignite(spans, delay, step) {
+    Array.from(spans).forEach((s, i) => play(s, [{ transform: 'scaleX(0)', filter: 'brightness(2.6)' }, { transform: 'scaleX(1)', filter: 'brightness(2.2)', offset: 0.55 },
+      { transform: 'scaleX(1)', filter: 'brightness(1)' }], { duration: 760, delay: (delay || 0) + i * (step == null ? 110 : step) }));
+  }
+  /** Bars fill from the left. */
+  function fill(spans, delay, step) {
+    Array.from(spans).forEach((s, i) => play(s, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 820, delay: (delay || 0) + i * (step == null ? 90 : step) }));
+  }
+
+  root.Motion = { boot, countUp, pageIn, rise, navigate, glint, ring, roll, ignite, fill, still };
+})(typeof window !== 'undefined' ? window : globalThis);

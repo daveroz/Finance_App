@@ -1,16 +1,19 @@
 /*
- * The trip planner: four pages on Nova's anatomy (a head with the face, groups of a heading, a card and a hint, the
- * frosted tab bar), drawn from the trip's state on every change and patched into place (js/morph.js).
+ * The trip planner: four pages in the Formula 2030 style (black and steps of grey, square edges, round icon buttons,
+ * the car's lights in its motion), drawn from the trip's state on every change and patched into place (js/morph.js).
+ * Motion lives in js/motion.js and runs on the Web Animations API, so a redraw never cuts it short.
  *
- *   Plan     the total, people, days and currency; the six sections, each paid in pesos or the trip's currency,
- *            by card or in cash, with its subtotal
- *   Summary  where the money goes, as a donut, one colour a category; per person, per day; how you'll pay
- *   Trips    every saved trip, with its own small donut; new, duplicate, delete, back up
+ *   Plan     the driver display (the total, a person, a day, the other currency, nights), people, days and
+ *            currency; the six sections, each paid in pesos or the trip's currency, by card or in cash, with its
+ *            subtotal and what it is made of
+ *   Summary  where the money goes: one bar, one colour a category (the chosen one lit), the categories as rows
+ *            stepping from black to grey; the whole trip, a person or a day; how you'll pay
+ *   Trips    every saved trip, with its own small bar; new, duplicate, delete, back up
  *   Rates    home currency, the trip's rate (live or your own), your bank's card fee, the cash rates, and where
  *            the rates come from
  */
 (function () {
-  const D = TripData, M = TripModel, R = TripRates, S = TripStore, I = TripI18n, T = I.T;
+  const D = TripData, M = TripModel, R = TripRates, S = TripStore, I = TripI18n, T = I.T, MO = Motion;
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 
@@ -38,7 +41,7 @@
     return `${text.slice(0, at)}<span class="nw">${text.slice(at)}${ic}</span>`;
   };
   const roundTo = (v, cur) => { const f = Math.pow(10, dpOf(cur)); return Math.round(v * f) / f; };
-  /** Groups thousands with commas while typing; a typed point stays (Nova: 1,250,000.5). */
+  /** Groups thousands with commas while typing; a typed point stays (1,250,000.5). */
   function group(raw, places) {
     const s = String(raw).replace(/[^0-9.]/g, '');
     const dot = s.indexOf('.');
@@ -58,52 +61,74 @@
   }
 
   // ---------------------------------------------------------------- small parts
-  const icon = (name, o) => { o = o || {}; return `<span class="icon ${o.cls || ''}">${NovaIcons.svg(name, { weight: o.w || 1.6, filled: !!o.filled })}</span>`; };
-  const failedFlags = new Set();
-  const LOCAL_FLAGS = ['co', 'eu', 'us', 'gb', 'ch'];
-  function flag(cur, size) {
-    const c = D.CURRENCY[cur];
-    const cc = c ? c.cc : String(cur).slice(0, 2).toLowerCase().replace(/[^a-z]/g, '');
-    const src = LOCAL_FLAGS.includes(cc) ? `vendor/nova/flags/${cc}.svg` : `https://flagcdn.com/${cc}.svg`;
-    const img = failedFlags.has(cc) ? '' : `<img src="${src}" alt="" data-cc="${cc}" loading="lazy" decoding="async">`;
-    return `<span class="flag"${size ? ` style="--s:${size}px"` : ''}><b>${esc(String(cur).slice(0, 3))}</b>${img}</span>`;
+  // square-ended line icons for the controls and the tab bar; anything else comes from the icon set
+  const SQ = {
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    minus: '<path d="M5 12h14"/>',
+    swap: '<path d="M4 8h15l-4-4M20 16H5l4 4"/>',
+    chevron: '<path d="M9 6l6 6-6 6"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    pencil: '<path d="M14.5 5.5l4 4L8.5 19.5h-4v-4z"/>',
+    copy: '<path d="M8.5 8.5h11v11h-11z"/><path d="M15.5 8.5V4.5h-11v11h4"/>',
+    trash: '<path d="M4.5 6.5h15M9.5 6.5v-2h5v2M6.5 6.5l1 14h9l1-14M10.5 10v7M13.5 10v7"/>',
+    info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.5"/>',
+    card: '<path d="M3 5.5h18v13H3z"/><path d="M3 9.5h18M6.5 14.5H10"/>',
+    cash: '<path d="M2.5 6.5h19v11h-19z"/><circle cx="12" cy="12" r="2.6"/>',
+    download: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>',
+    upload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 19.5h14"/>',
+    refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v4.5H15"/>',
+    wave: '<path d="M3 16l5-6 4 3.5L17 7l4 4.5"/>',
+    person: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20.5c0-4 3-7 7-7s7 3 7 7"/>',
+    group: '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19.5c0-3.3 2.4-6 5.5-6s5.5 2.7 5.5 6M15 5.8a3 3 0 0 1 0 5.6M17 13.8c2 .7 3.5 2.9 3.5 5.7"/>',
+    plan: '<path d="M3 7h18v13H3z"/><path d="M9 7V4h6v3"/>',
+    summary: '<path d="M5 20V11M12 20V4M19 20v-6"/>',
+    trips: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+    rates: '<path d="M4 8h15l-4-4M20 16H5l4 4"/>',
+  };
+  const icon = (name, o) => {
+    o = o || {};
+    const svg = SQ[name]
+      ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${o.w || 1.5}" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">${SQ[name]}</svg>`
+      : NovaIcons.svg(name, { weight: o.w || 1.5 });
+    return `<span class="icon ${o.cls || ''}">${svg}</span>`;
+  };
+  /** A square monogram standing for a currency or an airline; none at the size of a switch's words. */
+  function flag(code, size) {
+    if (size && size <= 16) return '';
+    return `<span class="flag" aria-hidden="true"${size ? ` style="--s:${size}px"` : ''}>${esc(String(code).slice(0, 3))}</span>`;
   }
-  function faceDisc(id) {
-    return `<div class="face-disc"><div class="disc"></div><div class="face" data-keep data-face="${id}"></div><span class="rim rim-ring"></span></div>`;
-  }
-  /** Nova's segmented control: options [{val, label}], the chosen one on the raised pill. */
+  /** The switch, after the car's mode selector: options [{val, label}], a lit frame on the chosen one. */
   function seg(options, current, attrs, cls) {
     const at = Math.max(0, options.findIndex((o) => String(o.val) === String(current)));
-    return `<div class="seg ${cls || ''}" style="--n:${options.length};--at:${at}" role="group"><span class="seg-pill"></span>` +
+    return `<div class="seg ${cls || ''}" style="--n:${options.length};--at:${at}" role="group"><span class="seg-pill" aria-hidden="true"><span class="glint"></span></span>` +
       options.map((o, i) => `<button type="button" ${attrs} data-val="${esc(o.val)}" aria-pressed="${i === at}"${o.aria ? ` aria-label="${esc(o.aria)}"` : ''}>${o.label}</button>`).join('') + '</div>';
   }
   const moneyWell = (cur, attrs, value, placeholder) =>
-    `<label class="well money">${flag(cur, 24)}<span class="code">${esc(cur)}</span><input inputmode="decimal" autocomplete="off" data-num ${attrs} value="${shown(value)}" placeholder="${esc(placeholder == null ? '0' : placeholder)}"></label>`;
+    `<label class="well money"><span class="code">${esc(cur)}</span><input inputmode="decimal" autocomplete="off" data-num ${attrs} value="${shown(value)}" placeholder="${esc(placeholder == null ? '0' : placeholder)}"></label>`;
   const pctWell = (attrs, value, placeholder) =>
-    `<label class="well money"><span class="code" style="padding-left:2px">%</span><input inputmode="decimal" autocomplete="off" data-num ${attrs} value="${shown(value)}" placeholder="${esc(placeholder)}"><span class="pct">%</span></label>`;
+    `<label class="well money"><span class="code">%</span><input inputmode="decimal" autocomplete="off" data-num ${attrs} value="${shown(value)}" placeholder="${esc(placeholder)}"><span class="pct">%</span></label>`;
+  const roundBtn = (attrs, ic, label, off) => `<button class="btn round" ${attrs} aria-label="${label}"${off ? ' disabled' : ''}>${icon(ic)}</button>`;
 
   // ---------------------------------------------------------------- state
-  const ui = { tab: 'plan', dialog: null, isolate: null, hover: null, scroll: {} };
+  const ui = { tab: 'plan', dialog: null, isolate: null, per: 'trip', scroll: {}, frame: null };
   const wideMQ = matchMedia('(min-width: 1180px)');
   let r = null; // the active trip, computed
 
-  const settings = () => S.settings;
   const home = () => S.settings.home;
   const trip = () => S.active;
   const dispCur = (t) => (S.settings.display === 'trip' && t.currency !== S.settings.home ? t.currency : S.settings.home);
   const compute = (t) => M.compute(t, S.settings, R.rate);
   const catOf = (id) => D.CATEGORIES.find((c) => c.id === id);
-  const airlineName = (sec) => M.airlineOf(sec).name;
+  const tabOrder = () => (wideMQ.matches ? ['plan', 'trips', 'rates'] : ['plan', 'summary', 'trips', 'rates']);
 
   // ---------------------------------------------------------------- the plan
-  /** The saved trips side by side at the top of the plan and the summary: one tap switches, + starts a new one. */
+  /** The saved trips side by side, cells stepping from black to grey; a lit frame sits on the open one. */
   function tripBar() {
-    const cur = S.active.id;
-    const chips = S.trips.map((x) => `<button class="chip${x.id === cur ? ' on' : ''}" data-act="switch-trip" data-id="${esc(x.id)}" data-key="chip-${esc(x.id)}" aria-pressed="${x.id === cur}"><span class="chip-name">${esc(x.name.trim() || T('New trip'))}</span></button>`).join('');
-    return `<div class="trip-bar" data-key="trip-bar">
-        <nav class="strip" aria-label="${T('Your trips')}">${chips}</nav>
-        <button class="btn dark round sm rim rim-dark" data-act="new-trip" aria-label="${T('New trip')}">${icon('plus', { w: 1.8 })}</button>
-      </div>`;
+    const cur = S.active.id, n = S.trips.length;
+    const shade = (i) => { const v = (n < 2 ? 0x14 : Math.round(0x12 + ((0x23 - 0x12) * i) / (n - 1))).toString(16).padStart(2, '0'); return `#${v}${v}${v}`; };
+    const chips = S.trips.map((x, i) => `<button class="chip${x.id === cur ? ' on' : ''}" data-act="switch-trip" data-id="${esc(x.id)}" data-key="chip-${esc(x.id)}" aria-pressed="${x.id === cur}" style="background:${shade(i)}"><span class="chip-name">${esc(x.name.trim() || T('New trip'))}</span></button>`).join('');
+    const f = ui.frame; // where the frame was last placed, so a redraw leaves it there (placeFrames moves it)
+    return `<nav class="strip" data-key="strip" aria-label="${T('Your trips')}">${chips}<span class="strip-frame" data-key="strip-frame" aria-hidden="true"${f ? ` style="transform:translateX(${f.x}px);width:${f.w}px"` : ''}><span class="glint"></span></span></nav>`;
   }
 
   /** Brings the open trip's chip into view, in the middle of the strip where it can. */
@@ -115,79 +140,135 @@
     });
   }
 
-  function renderPlan(t) {
+  /** Puts each visible strip's lit frame on its open trip: gliding there, or straight there the first time. */
+  function placeFrames() {
+    for (const strip of $$('.strip')) {
+      if (!strip.offsetParent) continue; // on a hidden page
+      const on = $('.chip.on', strip), fr = $('.strip-frame', strip);
+      if (!on || !fr) continue;
+      const x = on.offsetLeft, w = on.offsetWidth;
+      ui.frame = { x, w };
+      if (fr.style.width === w + 'px' && fr.style.transform === `translateX(${x}px)`) continue;
+      const first = !fr.style.width;
+      if (first) fr.classList.add('still');
+      fr.style.transform = `translateX(${x}px)`;
+      fr.style.width = w + 'px';
+      if (first) { void fr.offsetWidth; fr.classList.remove('still'); }
+    }
+  }
+
+  /*
+   * The driver display: four framed readouts round the total, as on the car's instrument display. Each frame is
+   * six edges (js/motion.js draws them at start-up): the inner side's two halves out from the middle, the top and
+   * bottom away from the display's centre line, then the outer side's halves closing towards the middle.
+   */
+  const HEAD_TO = { L: 'left', R: 'right', U: 'top', D: 'bottom' };
+  function frame(inner) {
+    const outer = inner === 'r' ? 'l' : 'r', way = inner === 'r' ? 'L' : 'R';
+    return [[`v ${inner} up`, 'U', 0], [`v ${inner} dn`, 'D', 0], ['h t', way, 1], ['h b', way, 1], [`v ${outer} up`, 'D', 2], [`v ${outer} dn`, 'U', 2]]
+      .map(([cls, w, phase]) => `<span class="fe ${cls}" data-way="${w}" data-phase="${phase}" aria-hidden="true"><span class="fh" style="background:linear-gradient(to ${HEAD_TO[w]}, rgb(255 255 255 / 0), #FFFFFF)"></span></span>`).join('');
+  }
+  function readout(name, val, side, attrs) {
+    const tag = attrs ? 'button' : 'div';
+    return `<${tag} class="readout${side === 'r' ? ' r' : ''}"${attrs ? ' ' + attrs : ''}>${frame(side === 'l' ? 'r' : 'l')}<span class="ro-name">${name}</span><span class="ro-val">${val}</span></${tag}>`;
+  }
+
+  function renderHero(t) {
     const h = home(), disp = dispCur(t), k = r.rate(h, disp);
-    const tripRate = r.rate(t.currency, h);
-    const opts = [{ val: 'home', label: flag(h, 16) + esc(h) }, { val: 'trip', label: flag(t.currency, 16) + esc(t.currency) }];
+    const total = r.totalHome * k, fig = money(total);
+    let bottomLeft;
+    if (t.currency !== h) {
+      const other = disp === h ? t.currency : h;
+      bottomLeft = readout(`${T('In {cur}', { cur: esc(other) })}${icon('swap')}`, money(r.totalHome * r.rate(h, other)), 'l',
+        `data-act="display" data-val="${disp === h ? 'trip' : 'home'}" aria-label="${T('Show totals in {cur}', { cur: esc(other) })}"`);
+    } else bottomLeft = readout(T('People'), String(t.people), 'l');
+    return `
+      <section class="hero" aria-label="${T('Trip total')}">
+        <div class="ro-row top">${readout(T('A person'), money(r.perPerson * k), 'l')}${readout(T('A day'), money(r.perDay * k), 'r')}</div>
+        <div class="hero-lbl">${T('Trip total')}</div>
+        <div class="hero-total" data-n="${isFinite(total) ? Math.round(total) : ''}" style="--len:${fig.length}">${fig}</div>
+        <div class="hero-unit"><span class="line a" aria-hidden="true"></span><span class="unit">${esc(disp)}</span><span class="line b" aria-hidden="true"></span></div>
+        <div class="ro-row bottom">${bottomLeft}${readout(T('Nights'), String(r.nights), 'r')}</div>
+      </section>`;
+  }
+
+  function factTile(t, field, name, min, max, less, more) {
+    const v = t[field];
+    return `<div class="fact">
+        <span class="lbl">${name}</span>
+        <div class="step-line">
+          <span class="fact-val" style="--d:${String(v).length}"><span data-of="${field}">${v}</span></span>
+          ${roundBtn(`data-act="step" data-target="trip" data-field="${field}" data-d="-1" data-min="${min}" data-max="${max}"`, 'minus', less, v <= min)}
+          ${roundBtn(`data-act="step" data-target="trip" data-field="${field}" data-d="1" data-min="${min}" data-max="${max}"`, 'plus', more, v >= max)}
+        </div>
+      </div>`;
+  }
+
+  function renderPlan(t) {
+    const h = home(), tripRate = r.rate(t.currency, h);
+    const rateWords = t.currency === h ? T('Home currency')
+      : `<span class="nw">1 ${esc(t.currency)} = ${price(tripRate, h)} ${esc(h)}</span>${t.rateMode === 'manual' ? T(' · yours') : T(' · market rate')}`;
     return `
       <div class="head">
-        ${faceDisc('plan')}
         <button class="head-words" data-act="open" data-dlg="trip" aria-label="${T('Rename or manage this trip')}">
+          <span class="kicker">${T('Trip')} · <span class="nw">${T('saved')}${icon('pencil')}</span></span>
           <h1 class="title">${esc(t.name)}</h1>
-          <p class="sub">${plural(t.days, 'day')}, ${plural(r.nights, 'night')} · ${plural(t.people, 'person')} · <span class="nw">${T('saved')}${icon('pencil')}</span></p>
+          <span class="sub">${plural(t.days, 'day')} · ${plural(r.nights, 'night')} · ${plural(t.people, 'person')}</span>
         </button>
+        ${roundBtn('data-act="new-trip"', 'plus', T('New trip'))}
       </div>
       ${tripBar()}
-      <div class="card hero">
-        <div class="hero-top">
-          <span class="lbl">${T('Trip total')}</span>
-          ${t.currency !== h ? seg(opts, S.settings.display === 'trip' ? 'trip' : 'home', 'data-act="display"', 'sm') : ''}
-        </div>
-        <div class="hero-fig"><span class="chrome big">${money(r.totalHome * k)}</span><span class="unit">${esc(disp)}</span></div>
-        <div class="hero-meta">${T('{a} a person · {b} a day', { a: `<b>${money(r.perPerson * k)}</b>`, b: `<b>${money(r.perDay * k)}</b>` })}${disp !== h ? ` · ${money(r.totalHome)} ${esc(h)}` : ''}</div>
+      ${renderHero(t)}
+      <div class="facts">
+        ${factTile(t, 'people', T('People'), 1, 60, T('One person fewer'), T('One more person'))}
+        ${factTile(t, 'days', T('Days'), 1, 365, T('One day fewer'), T('One more day'))}
       </div>
-      <div class="card facts">
-        <div class="fact-cols">
-          <div class="fact">
-            <span class="lbl">${T('People')}</span>
-            <div class="step-line">
-              <button class="btn dark round step rim rim-dark" data-act="step" data-target="trip" data-field="people" data-d="-1" data-min="1" data-max="60" aria-label="${T('One person fewer')}"${t.people <= 1 ? ' disabled' : ''}>${icon('minus', { w: 1.8 })}</button>
-              <span class="fact-val chrome">${t.people}</span>
-              <button class="btn dark round step rim rim-dark" data-act="step" data-target="trip" data-field="people" data-d="1" data-min="1" data-max="60" aria-label="${T('One more person')}">${icon('plus', { w: 1.8 })}</button>
-            </div>
-          </div>
-          <div class="fact">
-            <span class="lbl">${T('Days')}</span>
-            <div class="step-line">
-              <button class="btn dark round step rim rim-dark" data-act="step" data-target="trip" data-field="days" data-d="-1" data-min="1" data-max="365" aria-label="${T('One day fewer')}"${t.days <= 1 ? ' disabled' : ''}>${icon('minus', { w: 1.8 })}</button>
-              <span class="fact-val chrome">${t.days}</span>
-              <button class="btn dark round step rim rim-dark" data-act="step" data-target="trip" data-field="days" data-d="1" data-min="1" data-max="365" aria-label="${T('One more day')}">${icon('plus', { w: 1.8 })}</button>
-            </div>
-          </div>
-        </div>
-        <button class="row cur-row" data-act="open" data-dlg="currency" data-for="trip" aria-label="${T('Trip currency: {cur}. Change', { cur: esc(t.currency) })}">
+      <div class="cur-card">
+        <button class="cur-row" data-act="open" data-dlg="currency" data-for="trip" aria-label="${T('Trip currency: {cur}. Change', { cur: esc(t.currency) })}">
           ${flag(t.currency)}
-          <div class="words"><div class="name">${esc(t.currency)}</div><div class="detail">${esc(curName(t.currency, (D.CURRENCY[t.currency] || {}).name || t.currency))} · ${t.currency === h ? T('Home currency') : `<span class="nw">${price(tripRate, h)} ${esc(h)}</span>${t.rateMode === 'manual' ? T(' · yours') : ''}`}</div></div>
-          <span class="btn dark rim rim-dark cur-btn" aria-hidden="true">${T('Change')}${icon('chevron', { cls: 'down', w: 2 })}</span>
+          <span class="words"><span class="name">${esc(curName(t.currency, (D.CURRENCY[t.currency] || {}).name || t.currency))}</span><span class="detail">${rateWords}</span></span>
+          <span class="btn round" aria-hidden="true">${icon('swap')}</span>
         </button>
       </div>
       ${D.CATEGORIES.map((c) => renderSection(t, c)).join('')}
       <p class="hint" style="padding-top:18px">${T('~ marks an estimate from typical airline and platform fees: tap it to put in the real price. Switching a section between {home} and {trip} converts its prices at the market rate, so only the fee changes.', { home: esc(h), trip: esc(t.currency) })}</p>`;
   }
 
+  const rowName = (row) => (row.kind === 'item' ? row.item.name || T('Untitled cost') : T(row.name));
+  const PART_GREYS = ['#F2F2F2', '#B2B2B2', '#737373', '#5A5A5A'], PART_OTHER = '#404040';
+  /** What a section's subtotal is made of: its biggest parts in steps of grey, the rest together as "Other". */
+  function parts(s) {
+    const all = s.rows.filter((x) => x.amount > 0 && isFinite(x.amount)).map((x) => ({ name: rowName(x), v: x.amount })).sort((a, b) => b.v - a.v);
+    const sum = all.reduce((a, x) => a + x.v, 0);
+    if (!(sum > 0)) return '';
+    const shown = all.length > PART_GREYS.length ? all.slice(0, PART_GREYS.length - 1) : all;
+    const list = shown.map((x, i) => ({ ...x, c: PART_GREYS[i] }));
+    if (shown.length < all.length) list.push({ name: T('Other'), v: all.slice(shown.length).reduce((a, x) => a + x.v, 0), c: PART_OTHER });
+    const label = list.map((x) => `${x.name} ${pct(x.v / sum)}`).join(', ');
+    return `<div class="parts" role="img" aria-label="${esc(T('Costs in this section: {list}', { list: label }))}">${list.map((x) => `<span style="flex:${x.v} 1 0;background:${x.c}"></span>`).join('')}</div>
+      <div class="keys" aria-hidden="true">${list.map((x) => `<span><i style="background:${x.c}"></i>${esc(x.name)} ${pct(x.v / sum)}</span>`).join('')}</div>`;
+  }
+
   function renderSection(t, c) {
     const sec = t.sections[c.id], s = r.sections[c.id], h = home(), disp = dispCur(t);
     const share = r.totalHome > 0 ? s.home / r.totalHome : 0;
     const curSeg = t.currency !== h
-      ? seg([{ val: 'local', label: flag(h, 16) + esc(h), aria: T('Paid in {cur}', { cur: h }) }, { val: 'foreign', label: flag(t.currency, 16) + esc(t.currency), aria: T('Paid in {cur}', { cur: t.currency }) }],
+      ? seg([{ val: 'local', label: esc(h), aria: T('Paid in {cur}', { cur: h }) }, { val: 'foreign', label: esc(t.currency), aria: T('Paid in {cur}', { cur: t.currency }) }],
         sec.currency, `data-act="sec-cur" data-sec="${c.id}"`, 'sm') : '';
     const paySeg = seg([{ val: 'card', label: icon('card') + T('Card') }, { val: 'cash', label: icon('cash') + T('Cash') }],
       sec.pay, `data-act="set" data-target="sec" data-sec="${c.id}" data-field="pay"`, 'sm');
-    let chooser = '';
-    if (c.id === 'stays') {
-      chooser = `<div class="chooser">${seg(Object.entries(D.STAYS).map(([val, p]) => ({ val, label: esc(T(p.name)) })), sec.platform,
-        `data-act="set" data-target="sec" data-sec="stays" data-field="platform"`, 'sm')}</div>`;
-    }
+    const chooser = c.id === 'stays'
+      ? `<div class="chooser">${seg(Object.entries(D.STAYS).map(([val, p]) => ({ val, label: esc(T(p.name)) })), sec.platform, `data-act="set" data-target="sec" data-sec="stays" data-field="platform"`, 'sm')}</div>` : '';
     const rows = [];
     if (c.id === 'flights') {
       const a = M.airlineOf(sec);
       rows.push(`<button class="row" data-act="open" data-dlg="flight" data-sec="flights" data-key="airline">
-        ${icon('plane', { cls: 'lead' })}
+        ${a.id === 'custom' ? `<span class="flag" aria-hidden="true" style="--s:40px">${icon('plane', { cls: 'lead' })}</span>` : flag(a.code)}
         <div class="words"><div class="name">${esc(aName(a))}</div><div class="detail">${flightLine(sec)}</div></div>
-        ${icon('chevron', { cls: 'chev', w: 1.8 })}</button>`);
+        ${icon('chevron', { cls: 'chev' })}</button>`);
     }
     for (const row of s.rows) rows.push(renderRow(t, c, sec, s, row));
-    rows.push(`<button class="row add" data-act="add-item" data-sec="${c.id}"><div class="words"><div class="name">${T('Add a cost')}</div></div>${icon('plus', { cls: 'plus', w: 1.8 })}</button>`);
+    rows.push(`<button class="row add" data-act="add-item" data-sec="${c.id}"><div class="words"><div class="name">${T('Add a cost')}</div></div>${icon('plus', { cls: 'plus' })}</button>`);
 
     const usd = r.cash.route === 'usd';
     const v = { cur: esc(s.cur), amount: `${price(s.subtotal, s.cur)} ${esc(s.cur)}`, rate: `${rateText(s.cashRate)} ${esc(h)}`, pct: +(s.fee * 100).toFixed(2) };
@@ -201,17 +282,20 @@
     else note = T('Paid in {cur}, no fees', v);
     return `
       <section class="sec" data-key="sec-${c.id}" id="sec-${c.id}" aria-label="${esc(T(c.name))}">
-        <div class="sec-head"><h2 class="section">${esc(T(c.name))}</h2><span class="share" title="${T('Share of the trip')}">${pct(share)}</span></div>
-        <div class="card sec-card">
-          <div class="pay${curSeg ? '' : ' one'}">${curSeg}${paySeg}</div>
-          ${chooser}
-          <div class="list">${rows.join('')}</div>
-          <div class="subtotal">
-            <div class="st-words"><span class="lbl">${T('Subtotal')}</span>${s.foreign && isFinite(s.home)
-              ? `<button class="st-note st-explain" data-act="open" data-dlg="fees" data-pay="${sec.pay}" aria-label="${note}. ${sec.pay === 'cash' ? T('Set the cash rate') : T('What is the card fee?')}">${tailIcon(note, icon('info', { cls: 'info' }))}</button>`
-              : `<span class="st-note">${note}</span>`}</div>
-            <span class="chrome st-fig">${money(s.home * r.rate(h, disp))}</span><span class="unit">${esc(disp)}</span>
-          </div>
+        <div class="sec-head"><h2 class="section">${esc(T(c.name))}</h2><span class="pill-tag" title="${T('Share of the trip')}">${pct(share)}</span></div>
+        <div class="pay${curSeg ? '' : ' one'}">
+          ${curSeg ? `<div class="field"><span class="lbl">${T('Price in')}</span>${curSeg}</div>` : ''}
+          <div class="field"><span class="lbl">${T('Paid by')}</span>${paySeg}</div>
+        </div>
+        ${chooser}
+        <div class="card list">${rows.join('')}</div>
+        <div class="subtotal">
+          <span class="lbl b">${T('Subtotal')}</span>
+          <div class="st-fig"><span class="fig">${money(s.home * r.rate(h, disp))}</span><span class="unit">${esc(disp)}</span></div>
+          ${s.foreign && isFinite(s.home)
+            ? `<button class="st-explain" data-act="open" data-dlg="fees" data-pay="${sec.pay}" aria-label="${note}. ${sec.pay === 'cash' ? T('Set the cash rate') : T('What is the card fee?')}">${tailIcon(note, icon('info', { cls: 'info' }))}</button>`
+            : `<span class="st-note">${note}</span>`}
+          ${parts(s)}
         </div>
       </section>`;
   }
@@ -285,95 +369,43 @@
     }
     return `<button class="row" data-key="row-${esc(row.key)}" data-act="open" data-dlg="${dlg}" data-sec="${c.id}" data-id="${esc(row.key)}">
       <div class="words"><div class="name">${name}</div><div class="detail">${detail}</div></div>
-      <span class="value${row.amount > 0 ? '' : ' zero'}${est ? ' est' : ''}">${value}</span>
-      ${icon('chevron', { cls: 'chev', w: 1.8 })}</button>`;
+      <span class="value${row.amount > 0 ? '' : ' zero'}${est ? ' est' : ''}">${value}${est ? `<small>${T('Estimate')}</small>` : ''}</span>
+      ${icon('chevron', { cls: 'chev' })}</button>`;
   }
 
   // ---------------------------------------------------------------- the summary
-  /**
-   * The donut: the categories in planning order, clockwise from the top, one hue each, with a gap of the card's own
-   * glass between slices. On the big one each slice's share sits on a small glass disc on the ring, and `active`
-   * stands its slice out (thicker, outwards) and dims the rest. `id` keeps the gradient ids apart when two donuts
-   * share the page.
-   */
-  function donutSVG(shares, { active = null, big = true, id = 'd' } = {}) {
-    const C = 100, RO = big ? 82 : 92, TH = big ? 25 : 30, RI = RO - TH, GAP = big ? 5 : 7, POP = big ? 7 : 0;
-    const total = shares.reduce((a, x) => a + Math.max(0, x.home || 0), 0);
-    const pts = (a, rad) => `${(C + rad * Math.sin(a)).toFixed(2)} ${(C - rad * Math.cos(a)).toFixed(2)}`;
-    const ring = (ro) => `<circle class="dn-track" cx="${C}" cy="${C}" r="${(ro + RI) / 2}" stroke-width="${ro - RI}"/>`;
-    if (!(total > 0)) return `<svg class="donut" viewBox="0 0 200 200" aria-hidden="true">${ring(RO)}</svg>`;
-
-    // one slice: an annular sector, its ends trimmed so the gap to the next has the same width all the way across
-    function sector(a0, a1, ro) {
-      if (a1 - a0 > 2 * Math.PI - 1e-6) return `M${pts(0, ro)}A${ro} ${ro} 0 1 1 ${pts(Math.PI, ro)}A${ro} ${ro} 0 1 1 ${pts(0, ro)}Z`
-        + `M${pts(0, RI)}A${RI} ${RI} 0 1 0 ${pts(Math.PI, RI)}A${RI} ${RI} 0 1 0 ${pts(0, RI)}Z`;
-      const trim = (rad) => { const t = GAP / 2 / rad, m = (a0 + a1) / 2; return a1 - a0 > 2 * t ? [a0 + t, a1 - t] : [m - 0.002, m + 0.002]; };
-      const [o0, o1] = trim(ro), [i0, i1] = trim(RI);
-      return `M${pts(o0, ro)}A${ro} ${ro} 0 ${o1 - o0 > Math.PI ? 1 : 0} 1 ${pts(o1, ro)}L${pts(i1, RI)}`
-        + `A${RI} ${RI} 0 ${i1 - i0 > Math.PI ? 1 : 0} 0 ${pts(i0, RI)}Z`;
-    }
-
-    const pcts = M.waffle(shares, 100);   // whole percents that add up to 100
-    let a = 0, slices = '', clips = '';
-    const badges = [];
-    shares.forEach((x, i) => {
-      const v = Math.max(0, x.home || 0);
-      if (!v) return;
-      const a0 = a, a1 = a + (v / total) * 2 * Math.PI;
-      a = a1;
-      const on = active === x.id, ro = on ? RO + POP : RO;
-      const d = sector(a0, a1, ro);
-      slices += `<path class="dn-slice${on ? ' on' : ''}" d="${d}" fill-rule="evenodd" style="--c:var(--lamp-${i})"${big ? ` data-act="isolate" data-cat="${x.id}" data-seg` : ''}/>`;
-      clips += `<path d="${d}" fill-rule="evenodd"/>`;
-      if (big && pcts[i] >= 4) badges.push({ i, id: x.id, m: (a0 + a1) / 2, pct: pcts[i], ro, span: a1 - a0 });
-    });
-    // shares on glass discs, straddling the ring's outer edge; a disc that would touch a bigger one's is left out
-    let discs = '';
-    if (big) {
-      const keep = [];
-      for (const b of [...badges].sort((p, q) => q.span - p.span)) {
-        const x = C + (b.ro - 3) * Math.sin(b.m), y = C - (b.ro - 3) * Math.cos(b.m);
-        if (keep.every((k) => Math.hypot(k.x - x, k.y - y) > 27)) keep.push({ ...b, x, y });
-      }
-      for (const k of keep) {
-        discs += `<g class="dn-badge${active && active !== k.id ? ' off' : ''}" transform="translate(${k.x.toFixed(2)} ${k.y.toFixed(2)})">`
-          + `<circle r="13"/><text dy="0.36em">${k.pct}%</text></g>`;
-      }
-    }
-    return `<svg class="donut${active ? ' isolate' : ''}" viewBox="0 0 200 200" aria-hidden="true">
-      <defs>
-        <clipPath id="${id}-c">${clips}</clipPath>
-        <linearGradient id="${id}-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.2"/><stop offset="0.45" stop-color="#fff" stop-opacity="0.04"/><stop offset="1" stop-color="#000" stop-opacity="0.12"/></linearGradient>
-      </defs>
-      ${ring(RO)}${slices}
-      <rect class="dn-sheen" x="0" y="0" width="200" height="200" fill="url(#${id}-g)" clip-path="url(#${id}-c)"/>
-      ${big ? `<circle class="dn-dots" cx="${C}" cy="${C}" r="${RI - 9}"/>` : ''}
-      ${discs}
-    </svg>`;
+  // the chosen category is lit in its own colour; the rest dim to steps of grey, and the rows step from black to grey
+  const DIM = ['#4D4D4D', '#454545', '#3D3D3D', '#363636', '#303030', '#2B2B2B'];
+  const BANDS = ['#0D0D0D', '#141414', '#1A1A1A', '#212121', '#272727', '#2E2E2E'];
+  /** The chosen category: the one tapped, or else the first with a cost. */
+  function chosen() {
+    if (ui.isolate && catOf(ui.isolate)) return ui.isolate;
+    const first = D.CATEGORIES.find((c) => r.sections[c.id].home > 0);
+    return (first || D.CATEGORIES[0]).id;
   }
 
   function renderSummary(t, side) {
     const h = home(), disp = dispCur(t), k = r.rate(h, disp);
-    const counts = M.waffle(r.shares);
-    const active = r.totalHome > 0 ? ui.hover || ui.isolate : null;
+    const div = ui.per === 'person' ? Math.max(1, t.people) : ui.per === 'day' ? Math.max(1, t.days) : 1;
+    const sel = chosen(), si = D.CATEGORIES.findIndex((c) => c.id === sel);
+    const total = (r.totalHome * k) / div;
+    const any = r.totalHome > 0;
     const label = D.CATEGORIES.map((c, i) => `${T(c.name)} ${pct(r.shares[i].share)}`).join(', ');
-    // the middle of the ring: the trip total, or the chosen category
-    const ai = D.CATEGORIES.findIndex((c) => c.id === active);
-    const midFig = active ? money(r.sections[active].home * k) : money(r.totalHome * k);
-    // sized to the ring (cqw: hundredths of its width) so the figure stays inside the dotted circle at any width
-    const fit = (txt) => { const v = Math.min(8.3, Math.max(4.4, 38 / (txt.length * 0.54))); return `font-size:${(v * 3).toFixed(1)}px;font-size:${v.toFixed(2)}cqw`; };
-    const mid = r.totalHome > 0
-      ? `<span class="lbl">${active ? esc(T(catOf(active).name)) : T('Trip total')}</span>
-         <span class="chrome mid-fig" style="${fit(midFig)}">${midFig}</span>
-         <span class="mid-note">${active ? `${pct(r.shares[ai].share)} · ` : ''}${esc(disp)}</span>`
-      : `<span class="lbl">${T('Trip total')}</span><span class="mid-note">${T('Add a price and the ring fills in')}</span>`;
-    const keys = D.CATEGORIES.map((c, i) => `<button class="dn-key${active === c.id ? ' on' : ''}${counts[i] ? '' : ' none'}" data-act="isolate" data-cat="${c.id}" aria-pressed="${ui.isolate === c.id}"><span class="dot" style="--c:var(--lamp-${i})"></span>${esc(T(c.name))}</button>`).join('');
-    const legend = D.CATEGORIES.map((c, i) => {
-      const s = r.sections[c.id], sh = r.shares[i].share;
-      return `<button class="row" data-act="isolate" data-cat="${c.id}" aria-pressed="${ui.isolate === c.id}">
-        <span class="swatch${counts[i] ? '' : ' empty'}" style="--c:var(--lamp-${i})"></span>
-        <div class="words"><div class="name">${esc(T(c.name))}</div><div class="detail">${T('{pct} · {amount} a person', { pct: pct(sh), amount: money((s.home * k) / Math.max(1, t.people)) })}</div></div>
-        <span class="value">${money(s.home * k)} ${esc(disp)}</span></button>`;
+    const bar = D.CATEGORIES.map((c, i) => {
+      const v = r.sections[c.id].home;
+      return v > 0 ? `<span style="flex:${v} 1 0;background:${c.id === sel ? `var(--cat-${i})` : DIM[i]}"></span>` : '';
+    }).join('');
+    const selS = r.sections[sel];
+    const figure = any ? `
+        <div class="bar" role="img" aria-label="${T("Bar chart of the trip's costs: {list}", { list: esc(label) })}">${bar}</div>
+        <div class="bar-key"><i style="background:var(--cat-${si})" aria-hidden="true"></i><b>${esc(T(catOf(sel).name))}</b><span>${money((selS.home * k) / div)} · ${pct(r.shares[si].share)}</span></div>`
+      : `<p class="sum-empty">${T('Add a price and the bar fills in')}</p>`;
+    const bands = D.CATEGORIES.map((c, i) => {
+      const s = r.sections[c.id], sh = r.shares[i].share, on = c.id === sel;
+      return `<button class="band" data-act="isolate" data-cat="${c.id}" aria-pressed="${on}" style="background:${BANDS[i]}">
+          <span class="band-line"><span class="band-name">${esc(T(c.name))}</span><span class="band-val">${money((s.home * k) / div)}</span><span class="band-pct">${pct(sh)}</span></span>
+          <span class="band-track" aria-hidden="true"><span style="width:${(sh * 100).toFixed(2)}%;background:${on ? `var(--cat-${i})` : '#6B6B6B'}"></span></span>
+        </button>`;
     }).join('');
     const pays = r.payments.map((p) => {
       const foreign = p.cur !== h;
@@ -388,27 +420,23 @@
     const cashAbroad = r.payments.find((p) => p.pay === 'cash' && p.cur !== h);
     return `
       <div class="head">
-        ${side ? '' : faceDisc('summary')}
-        <div><h1 class="title">${T('Summary')}</h1><p class="sub">${T('Where the money goes on {name}', { name: esc(t.name) })}</p></div>
+        <div class="head-text">
+          <span class="kicker">${esc(t.name)} · ${plural(t.days, 'day')} · ${plural(t.people, 'person')}</span>
+          <h1 class="title">${T('Summary')}</h1>
+        </div>
       </div>
       ${side ? '' : tripBar()}
-      <div class="card sum-card">
-        <div class="donut-wrap" data-donut role="img" aria-label="${T("Donut chart of the trip's costs: {list}", { list: esc(label) })}">
-          ${donutSVG(r.shares, { active, id: side ? 'ds' : 'dm' })}
-          <div class="donut-mid" aria-live="polite">${mid}</div>
-        </div>
-        <div class="dn-keys">${keys}</div>
-      </div>
-      <p class="hint">${r.totalHome > 0 ? T('Tap a slice, or a category, to see just that part; tap it again for the whole trip. The ring runs clockwise from the top, flights first.') : T('Each category gets its own colour on the ring.')}</p>
-      <h2 class="section">${T('By category')}</h2>
-      <div class="card list legend">${legend}</div>
-      <h2 class="section">${T('Per traveller')}</h2>
-      <div class="tiles stats">
-        <div class="tile"><div class="tname">${T('A person')}</div><div class="tdetail">${T('for {days}', { days: plural(t.days, 'day') })}</div><div class="stat"><span class="chrome">${money(r.perPerson * k)}</span><span class="unit">${esc(disp)}</span></div></div>
-        <div class="tile"><div class="tname">${T('A day')}</div><div class="tdetail">${T('for {people}', { people: plural(t.people, 'person') })}</div><div class="stat"><span class="chrome">${money(r.perDay * k)}</span><span class="unit">${esc(disp)}</span></div></div>
-      </div>
-      <h2 class="section">${T("How you'll pay")}</h2>
-      <div class="card list">${pays || `<div class="row"><div class="words"><div class="detail">${T('Nothing priced yet')}</div></div></div>`}</div>
+      <section class="card sum-card" aria-label="${T('Trip total')}">
+        <span class="lbl b">${T('Show it')}</span>
+        <div style="margin-top:10px">${seg([{ val: 'trip', label: T('Whole trip') }, { val: 'person', label: T('A person') }, { val: 'day', label: T('A day') }], ui.per, 'data-act="per"')}</div>
+        <div class="sum-fig"><span class="total" data-n="${isFinite(total) ? Math.round(total) : ''}">${money(total)}</span><span class="unit">${esc(disp)}</span></div>
+        ${figure}
+      </section>
+      <h2 class="section sec-title">${T('By category')}</h2>
+      <div class="bands" style="--sel:${si}">${bands}<span class="lens" aria-hidden="true"></span></div>
+      <p class="hint">${any ? T('Tap a category to see its part of the bar.') : T('Each category gets its own colour on the bar.')}</p>
+      <h2 class="section sec-title">${T("How you'll pay")}</h2>
+      <div class="card list" style="margin-top:10px">${pays || `<div class="row"><div class="words"><div class="detail">${T('Nothing priced yet')}</div></div></div>`}</div>
       <p class="hint">${cashHint(cashAbroad)}</p>`;
   }
 
@@ -428,31 +456,31 @@
     const h = home();
     const tiles = S.trips.map((t) => {
       const rt = compute(t);
-      const mini = donutSVG(rt.shares, { big: false, id: 'm' + t.id.replace(/[^\w-]/g, '') });
       const on = t.id === S.active.id;
-      return `<div class="tile trip-tile${on ? ' lifted' : ''}" data-key="trip-${esc(t.id)}">
+      const mini = rt.totalHome > 0
+        ? D.CATEGORIES.map((c, i) => (rt.sections[c.id].home > 0 ? `<span style="flex:${rt.sections[c.id].home} 1 0;background:var(--cat-${i})"></span>` : '')).join('')
+        : '<span style="flex:1 1 0;background:var(--edge)"></span>';
+      return `<div class="trip-tile${on ? ' on' : ''}" data-key="trip-${esc(t.id)}">
         <button class="trip-open" data-act="open-trip" data-id="${esc(t.id)}" aria-label="${T('Open {name}', { name: esc(t.name) })}">
-          <span class="city">${esc(t.name)}${on ? icon('check', { cls: 'check', w: 2 }) : ''}</span>
+          <span class="city"><span>${esc(t.name)}</span>${on ? icon('check', { cls: 'check', w: 2 }) : ''}</span>
           <span class="tdetail">${plural(t.days, 'day')} · ${plural(t.people, 'person')} · ${esc(t.currency)} · ${T('saved {when}', { when: ago(t.updated) })}</span>
-          <span class="stat"><span class="chrome">${money(rt.totalHome)}</span><span class="unit">${esc(h)}</span></span>
+          <span class="stat"><span class="fig">${money(rt.totalHome)}</span><span class="unit">${esc(h)}</span></span>
+          <span class="mini" aria-hidden="true">${mini}</span>
         </button>
-        <div class="trip-side">
-          <div class="mini" aria-hidden="true">${mini}</div>
-          <div class="trip-actions">
-            <button class="btn dark round sm rim rim-dark" data-act="dup-trip" data-id="${esc(t.id)}" aria-label="${T('Duplicate {name}', { name: esc(t.name) })}">${icon('copy')}</button>
-            <button class="btn dark round sm rim rim-dark" data-act="ask-delete" data-id="${esc(t.id)}" aria-label="${T('Delete {name}', { name: esc(t.name) })}">${icon('trash')}</button>
-          </div>
+        <div class="trip-actions">
+          ${roundBtn(`data-act="dup-trip" data-id="${esc(t.id)}"`, 'copy', T('Duplicate {name}', { name: esc(t.name) }))}
+          ${roundBtn(`data-act="ask-delete" data-id="${esc(t.id)}"`, 'trash', T('Delete {name}', { name: esc(t.name) }))}
         </div>
       </div>`;
     }).join('');
     return `
-      <div class="head">${faceDisc('trips')}<div><h1 class="title">${T('Trips')}</h1><p class="sub">${T('{trips} saved on this device', { trips: plural(S.trips.length, 'trip') })}</p></div></div>
+      <div class="head"><div class="head-text"><span class="kicker">${T('Trip planner')}</span><h1 class="title">${T('Trips')}</h1><p class="sub">${T('{trips} saved on this device', { trips: plural(S.trips.length, 'trip') })}</p></div></div>
       <div class="trip-list">${tiles}</div>
       <p class="hint">${T('Tap a trip to plan it. Each one keeps its own people, days, currency and costs; totals here are in {home}.', { home: esc(h) })}</p>
-      <h2 class="section">${T('Backup')}</h2>
-      <div class="card list">
-        <button class="row" data-act="export">${icon('download', { cls: 'lead' })}<div class="words"><div class="name">${T('Export trips')}</div><div class="detail">${T('A file with every trip, to keep or open on another device')}</div></div>${icon('chevron', { cls: 'chev', w: 1.8 })}</button>
-        <button class="row" data-act="import">${icon('upload', { cls: 'lead' })}<div class="words"><div class="name">${T('Import trips')}</div><div class="detail">${T('Adds the trips in a backup file to these')}</div></div>${icon('chevron', { cls: 'chev', w: 1.8 })}</button>
+      <h2 class="section sec-title">${T('Backup')}</h2>
+      <div class="card list" style="margin-top:10px">
+        <button class="row" data-act="export">${icon('download', { cls: 'lead' })}<div class="words"><div class="name">${T('Export trips')}</div><div class="detail">${T('A file with every trip, to keep or open on another device')}</div></div>${icon('chevron', { cls: 'chev' })}</button>
+        <button class="row" data-act="import">${icon('upload', { cls: 'lead' })}<div class="words"><div class="name">${T('Import trips')}</div><div class="detail">${T('Adds the trips in a backup file to these')}</div></div>${icon('chevron', { cls: 'chev' })}</button>
       </div>
       <p class="hint">${T("Trips live in this browser and are saved as you plan. Clearing the browser's data clears them too, so export now and then.")}</p>`;
   }
@@ -467,27 +495,27 @@
     else srcDetail = T('Daily rates from {source}{date} · checked {when}', { source: st.source === 'er-api' ? 'open.er-api.com' : 'currency-api', date: st.date ? ', ' + esc(st.date) : '', when: ago(st.at) });
     const errText = (e) => String(e).replace('Daily rates', T('Daily rates')).replace('no answer', T('no answer'));
     return `
-      <div class="head">${faceDisc('rates')}<div><h1 class="title">${T('Rates')}</h1><p class="sub">${T("From the same sources as Worldly's converter")}</p></div></div>
-      <h2 class="section" style="padding-top:8px">${T('Home currency')}</h2>
-      <div class="card list">
-        <button class="row" data-act="open" data-dlg="currency" data-for="home">${flag(h)}<div class="words"><div class="name">${esc(h)}</div><div class="detail">${esc(curName(h, c.name))}</div></div>${icon('chevron', { cls: 'chev', w: 1.8 })}</button>
+      <div class="head"><div class="head-text"><span class="kicker">${T('Trip planner')}</span><h1 class="title">${T('Rates')}</h1><p class="sub">${T("From the same sources as Worldly's converter")}</p></div></div>
+      <h2 class="section sec-title" style="padding-top:8px">${T('Home currency')}</h2>
+      <div class="card list" style="margin-top:10px">
+        <button class="row" data-act="open" data-dlg="currency" data-for="home">${flag(h)}<div class="words"><div class="name">${esc(curName(h, c.name))}</div><div class="detail">${esc(h)}</div></div>${icon('chevron', { cls: 'chev' })}</button>
       </div>
       <p class="hint">${T('Totals add up in it, and what you pay in it carries no fee.')}</p>
-      <h2 class="section">${T('This trip')}</h2>
-      <div class="card list">
-        <button class="row" data-act="open" data-dlg="currency" data-for="trip">${flag(t.currency)}<div class="words"><div class="name">${esc(t.currency)}</div><div class="detail">${esc(curName(t.currency, tc.name))} · ${esc(t.name)}</div></div><span class="value">${t.currency === h ? '' : price(r.rate(t.currency, h), h) + ' ' + esc(h)}</span>${icon('chevron', { cls: 'chev', w: 1.8 })}</button>
+      <h2 class="section sec-title">${T('This trip')}</h2>
+      <div class="card list" style="margin-top:10px">
+        <button class="row" data-act="open" data-dlg="currency" data-for="trip">${flag(t.currency)}<div class="words"><div class="name">${esc(curName(t.currency, tc.name))}</div><div class="detail">${esc(t.currency)} · ${esc(t.name)}</div></div><span class="value">${t.currency === h ? '' : price(r.rate(t.currency, h), h) + ' ' + esc(h)}</span>${icon('chevron', { cls: 'chev' })}</button>
       </div>
       ${t.currency === h ? '' : `
-      <h2 class="section">${T('Rate used')}</h2>
-      ${seg([{ val: 'live', label: icon('wave') + T('Market') }, { val: 'manual', label: icon('pencil') + T('Your own') }], t.rateMode, 'data-act="rate-mode"')}
+      <h2 class="section sec-title">${T('Rate used')}</h2>
+      <div style="margin-top:10px">${seg([{ val: 'live', label: icon('wave') + T('Market') }, { val: 'manual', label: icon('pencil') + T('Your own') }], t.rateMode, 'data-act="rate-mode"')}</div>
       ${t.rateMode === 'manual' ? `<div class="card list" style="margin-top:var(--gap)"><div class="row"><div class="words"><div class="name">${T('1 {cur} in {home}', { cur: esc(t.currency), home: esc(h) })}</div><div class="detail">${T('As your bank quotes it (market {rate})', { rate: price(market, h) })}</div></div><input class="well inline" inputmode="decimal" autocomplete="off" data-num data-target="trip" data-field="manualRate" value="${shown(t.manualRate)}" placeholder="${shown(roundTo(market, h))}" aria-label="${T('Your rate')}"></div></div>` : ''}
       <p class="hint">${t.rateMode === 'manual' ? T("Your rate is used for card payments, with the card fee on top. Cash uses the exchange house's rate below.") : T("Market: the mid-market rate, as Worldly shows it. Card payments add your bank's fee; cash uses the exchange house's rate below.")}</p>`}
-      <h2 class="section">${T('Card fee')}</h2>
-      <div class="card list"><div class="row"><div class="words"><div class="name">${T("Your bank's fee")}</div><div class="detail">${T('Added to card purchases in another currency')}</div></div><input class="well inline" inputmode="decimal" autocomplete="off" data-num data-target="settings" data-field="cardFee" value="${shown(S.settings.cardFee)}" placeholder="0" aria-label="${T('Card fee, percent')}"><span class="suffix">%</span></div></div>
-      <h2 class="section">${T('Cash')}</h2>
+      <h2 class="section sec-title">${T('Card fee')}</h2>
+      <div class="card list" style="margin-top:10px"><div class="row"><div class="words"><div class="name">${T("Your bank's fee")}</div><div class="detail">${T('Added to card purchases in another currency')}</div></div><input class="well inline" inputmode="decimal" autocomplete="off" data-num data-target="settings" data-field="cardFee" value="${shown(S.settings.cardFee)}" placeholder="0" aria-label="${T('Card fee, percent')}"><span class="suffix">%</span></div></div>
+      <h2 class="section sec-title">${T('Cash')}</h2>
       ${cashSection(t)}
-      <h2 class="section">${T('Live data')}</h2>
-      <div class="card list">
+      <h2 class="section sec-title">${T('Live data')}</h2>
+      <div class="card list" style="margin-top:10px">
         <div class="row"><span class="dot${srcDot}"></span><div class="words"><div class="name">${srcName}</div><div class="detail">${srcDetail}</div></div></div>
         <div class="row"><span class="dot${live ? '' : ' off'}"></span><div class="words"><div class="name">${T('Wise live rate')}</div><div class="detail">${live ? T('Mid-market {cur} right now · {when}', { cur: esc(t.currency), when: ago(live) }) : T("Wise didn't answer this page, so the daily rate is used")}</div></div></div>
         ${st.error ? `<div class="row"><span class="dot attention"></span><div class="words"><div class="name">${T('Last refresh')}</div><div class="detail">${T('{error}. The last rates stay in use.', { error: esc(errText(st.error)) })}</div></div></div>` : ''}
@@ -511,8 +539,8 @@
   function cashRouteSeg(t) {
     const h = home(), cur = t.currency;
     if (cur === h || cur === 'USD') return '';
-    return seg([{ val: 'local', label: flag(cur, 16) + T('{cur} at home', { cur: esc(cur) }), aria: T('Buy {cur} at home', { cur }) },
-      { val: 'usd', label: flag('USD', 16) + (h === 'USD' ? T('Change there') : T('Dollars')), aria: h === 'USD' ? T('Change dollars into {cur} there', { cur }) : T('Take dollars and change them into {cur} there', { cur }) }],
+    return seg([{ val: 'local', label: T('{cur} at home', { cur: esc(cur) }), aria: T('Buy {cur} at home', { cur }) },
+      { val: 'usd', label: h === 'USD' ? T('Change there') : T('Dollars'), aria: h === 'USD' ? T('Change dollars into {cur} there', { cur }) : T('Take dollars and change them into {cur} there', { cur }) }],
     M.cashRoute(t, S.settings), 'data-act="set" data-target="trip" data-field="cashVia"', 'sm cash-route');
   }
 
@@ -548,14 +576,15 @@
   /** The Rates page's cash part: the route for this trip, then the rates it uses. */
   function cashSection(t) {
     const route = cashRouteSeg(t), rows = cashRows(t);
-    return `${route ? `<div class="route-wrap">${route}</div>` : ''}
-      <div class="card list">${rows}
-        <button class="row" data-act="open" data-dlg="fees" data-pay="cash">${icon('info', { cls: 'lead' })}<div class="words"><div class="name">${T('How cash and card compare')}</div><div class="detail">${T("Today's rate for 1 {cur} each way", { cur: esc(t.currency) })}</div></div>${icon('chevron', { cls: 'chev', w: 1.8 })}</button></div>
+    return `${route ? `<div class="route-wrap" style="margin-top:10px">${route}</div>` : ''}
+      <div class="card list"${route ? '' : ' style="margin-top:10px"'}>${rows}
+        <button class="row" data-act="open" data-dlg="fees" data-pay="cash">${icon('info', { cls: 'lead' })}<div class="words"><div class="name">${T('How cash and card compare')}</div><div class="detail">${T("Today's rate for 1 {cur} each way", { cur: esc(t.currency) })}</div></div>${icon('chevron', { cls: 'chev' })}</button></div>
       <p class="hint">${route ? T('How you get cash for {name}. ', { name: esc(t.name) }) : ''}${cashNote(t)}</p>`;
   }
 
   // ---------------------------------------------------------------- dialogs
-  function closeBtn(label) { return `<button class="btn lit rim rim-lit" data-act="close">${label || T('Done')}</button>`; }
+  function closeBtn(label) { return `<button class="btn lit" data-act="close">${label || T('Done')}</button>`; }
+  const stepBtn = (target, field, d, min, max, label, off) => roundBtn(`data-act="step" data-target="${target}" data-field="${field}" data-d="${d}" data-min="${min}" data-max="${max}"`, d < 0 ? 'minus' : 'plus', label, off);
 
   function dialogContent(t) {
     const d = ui.dialog;
@@ -565,7 +594,7 @@
     const s = d.sec ? r.sections[d.sec] : null;
     const cur = s ? s.cur : h;
     const row = s ? s.rows.find((x) => x.key === d.id) : null;
-    const result = (math, amount, c) => `<div class="result"><span class="math">${math}</span><span class="chrome">${price(amount, c)}</span><span class="unit">${esc(c)}</span></div>`;
+    const result = (math, amount, c) => `<div class="result"><span class="math">${math}</span><span class="fig">${price(amount, c)}</span><span class="unit">${esc(c)}</span></div>`;
 
     switch (d.type) {
       case 'item': {
@@ -573,36 +602,36 @@
         if (!it) return null;
         const parts = qtyWords(it, t);
         const amount = it.price * M.quantity(it, t);
-        return { title: it.name || T('New cost'), sub: T(catOf(d.sec).name), face: 'focused', body: `
+        return { title: it.name || T('New cost'), sub: T(catOf(d.sec).name), body: `
           <div class="field"><span class="lbl">${T('What it is')}</span><input class="well text" data-target="item" data-field="name" value="${esc(it.name)}" placeholder="${T('Lunch, museum pass, ferry…')}" maxlength="60" autocomplete="off" enterkeyhint="next"></div>
           <div class="field"><span class="lbl">${T('Price')}</span>${moneyWell(cur, 'data-target="item" data-field="price" enterkeyhint="done"', it.price || null, '0')}</div>
           <div class="field"><span class="lbl">${T("Who it's for")}</span>
-            ${seg([{ val: 'group', label: icon('widgets') + T('The group') }, { val: 'person', label: icon('person') + T('Each person') }], it.who, 'data-act="set" data-target="item" data-field="who"')}</div>
+            ${seg([{ val: 'group', label: icon('group') + T('The group') }, { val: 'person', label: icon('person') + T('Each person') }], it.who, 'data-act="set" data-target="item" data-field="who"')}</div>
           <div class="field"><span class="lbl">${T('How often')}</span>
             ${seg([{ val: 'once', label: T('Once') }, { val: 'day', label: T('Every day') }, { val: 'night', label: T('Every night') }], it.often, 'data-act="set" data-target="item" data-field="often"')}</div>
           <div class="field"><div class="well stepper"><div class="words"><div class="name">${T('Times')}</div><div class="detail">${it.often === 'once' ? T('How many of it') : it.often === 'day' ? T('How many each day') : T('How many each night')}</div></div>
-            <button class="btn dark round step rim rim-dark" data-act="step" data-target="item" data-field="count" data-d="-1" data-min="1" data-max="99" aria-label="${T('Fewer')}"${it.count <= 1 ? ' disabled' : ''}>${icon('minus', { w: 1.8 })}</button>
-            <span class="count">${it.count}</span>
-            <button class="btn dark round step rim rim-dark" data-act="step" data-target="item" data-field="count" data-d="1" data-min="1" data-max="99" aria-label="${T('More')}">${icon('plus', { w: 1.8 })}</button></div></div>
+            ${stepBtn('item', 'count', -1, 1, 99, T('Fewer'), it.count <= 1)}
+            <span class="count" data-of="count">${it.count}</span>
+            ${stepBtn('item', 'count', 1, 1, 99, T('More'), it.count >= 99)}</div></div>
           ${result(`${price(it.price, cur)} ${esc(cur)}${parts.length ? ' × ' + parts.join(' × ') : T(', once')}`, amount, cur)}
-          <div class="actions"><button class="btn dark round rim rim-dark" data-act="item-delete" aria-label="${T('Delete this cost')}">${icon('trash')}</button>${closeBtn()}</div>` };
+          <div class="actions">${roundBtn('data-act="item-delete"', 'trash', T('Delete this cost'))}${closeBtn()}</div>` };
       }
       case 'flight': {
         const a = M.airlineOf(sec);
         if (d.view === 'airlines') {
           const q = (d.query || '').toLowerCase();
           const list = D.AIRLINES.filter((x) => !q || (x.name + ' ' + x.code + ' ' + x.home + ' ' + homeName(x.home)).toLowerCase().includes(q));
-          const rowsHTML = list.map((x) => `<button class="row" data-act="airline" data-val="${x.id}">
+          const rowsHTML = list.map((x) => `<button class="row" data-act="airline" data-val="${x.id}">${flag(x.code, 36)}
               <div class="words"><div class="name">${esc(x.name)}</div><div class="detail">${x.kind === 'low' ? T('Low cost') : T('Full service')} · ${esc(homeName(x.home))}${x.longHaul ? '' : T(' · short-haul only')}</div></div>
               ${sec.airline === x.id ? icon('check', { cls: 'check', w: 2 }) : ''}</button>`).join('');
-          return { title: T('Airline'), sub: T('Seat and bag fees follow it'), face: 'focused', body: `
+          return { title: T('Airline'), sub: T('Seat and bag fees follow it'), body: `
             <input class="well search" data-target="ui" data-field="query" value="${esc(d.query || '')}" placeholder="${T('Search')}" autocomplete="off" aria-label="${T('Search airlines')}">
             <div class="picker">${rowsHTML || `<p class="empty">${T('No airline by that name. Choose "Another airline" and type its fees.')}</p>`}
               <button class="row" data-act="airline" data-val="custom"><div class="words"><div class="name">${T('Another airline')}</div><div class="detail">${T('Type its seat and bag prices yourself')}</div></div>${sec.airline === 'custom' ? icon('check', { cls: 'check', w: 2 }) : ''}</button>
             </div>` };
         }
-        return { title: T('Flights'), sub: aName(a), face: 'neutral', body: `
-          <button class="well pick" data-act="view" data-view="airlines" aria-label="${T('Change airline')}">${icon('plane', { cls: 'lead' })}<span class="words"><span class="name">${esc(aName(a))}</span><span class="detail">${a.id === 'custom' ? T('Your own seat and bag prices') : `${a.kind === 'low' ? T('Low cost') : T('Full service')} · ${esc(homeName(a.home))} · ${T('tap to change')}`}</span></span>${icon('chevron', { cls: 'chev', w: 1.8 })}</button>
+        return { title: T('Flights'), sub: aName(a), body: `
+          <button class="well pick" data-act="view" data-view="airlines" aria-label="${T('Change airline')}">${icon('plane', { cls: 'lead' })}<span class="words"><span class="name">${esc(aName(a))}</span><span class="detail">${a.id === 'custom' ? T('Your own seat and bag prices') : `${a.kind === 'low' ? T('Low cost') : T('Full service')} · ${esc(homeName(a.home))} · ${T('tap to change')}`}</span></span>${icon('chevron', { cls: 'chev' })}</button>
           <div class="field"><span class="lbl">${T('Route')}</span>${seg([{ val: 'short', label: T('Short-haul') }, { val: 'long', label: T('Long-haul') }], sec.haul, 'data-act="set" data-target="sec" data-field="haul"')}</div>
           <div class="field"><span class="lbl">${T('Journey')}</span>${seg([{ val: 'false', label: T('One way') }, { val: 'true', label: T('Round trip') }], String(!!sec.roundTrip), 'data-act="set" data-type="bool" data-target="sec" data-field="roundTrip"')}</div>
           <div class="field"><span class="lbl">${T('Stops each way')}</span>${seg([{ val: 0, label: T('Direct') }, { val: 1, label: T('1 stop') }, { val: 2, label: T('2 stops') }], sec.stops || 0, 'data-act="set" data-type="num" data-target="sec" data-field="stops"')}</div>
@@ -613,7 +642,7 @@
       case 'seats': {
         const a = M.airlineOf(sec);
         const est = M.airlineFee(a, sec.seat === 'extra' ? 'extra' : 'seat', sec.haul) * r.rate('USD', cur);
-        return { title: T('Seats'), sub: `${aName(a)} · ${sec.haul === 'long' ? T('long-haul') : T('short-haul')}`, face: 'neutral', body: `
+        return { title: T('Seats'), sub: `${aName(a)} · ${sec.haul === 'long' ? T('long-haul') : T('short-haul')}`, body: `
           <div class="field"><span class="lbl">${T('Seat')}</span>${seg([{ val: 'none', label: T('None') }, { val: 'standard', label: T('Standard') }, { val: 'extra', label: T('Extra legroom') }], sec.seat, 'data-act="set" data-target="sec" data-field="seat"')}</div>
           ${sec.seat === 'none' ? `<p class="dnote">${T('The airline assigns a seat free at check-in. Families may not sit together.')}</p>` : `
           <div class="field"><span class="lbl">${T('Your price a seat, per flight')}</span>${moneyWell(cur, 'data-target="sec" data-field="seatPrice" data-nullable', sec.seatPrice, price(est, cur))}</div>
@@ -630,7 +659,7 @@
         const bagRow = s.rows.find((x) => x.key === 'bags'), cabinRow = s.rows.find((x) => x.key === 'cabin');
         const amount = bagRow.amount + (cabinRow ? cabinRow.amount : 0);
         const legs = sec.roundTrip ? 2 : 1;
-        return { title: T('Bags'), sub: T('{airline} · each person', { airline: aName(a) }), face: 'neutral', body: `
+        return { title: T('Bags'), sub: T('{airline} · each person', { airline: aName(a) }), body: `
           <div class="field"><span class="lbl">${T('Checked bags')}</span>${seg([{ val: 0, label: T('None') }, { val: 1, label: T('1 bag') }, { val: 2, label: T('2 bags') }], sec.bags || 0, 'data-act="set" data-type="num" data-target="sec" data-field="bags"')}</div>
           ${sec.bags ? `<div class="field"><span class="lbl">${sec.bags === 2 ? T('Your price for both bags, each way') : T('Your price for the bag, each way')}</span>${moneyWell(cur, 'data-target="sec" data-field="bagPrice" data-nullable', sec.bagPrice, price(est, cur))}</div>` : ''}
           ${cabinFee > 0 || sec.cabinPrice != null ? `
@@ -643,20 +672,20 @@
       }
       case 'nights': {
         const nights = M.stayNights(sec, t);
-        return { title: T('Nights'), sub: T(D.STAYS[sec.platform].name), face: 'focused', body: `
+        return { title: T('Nights'), sub: T(D.STAYS[sec.platform].name), body: `
           <div class="field"><span class="lbl">${T('Price a night, for everyone')}</span>${moneyWell(cur, 'data-target="sec" data-field="nightly"', sec.nightly || null, '0')}</div>
           <div class="field"><div class="well stepper"><div class="words"><div class="name">${T('Nights')}</div><div class="detail">${sec.nights == null ? T("The trip's {nights}", { nights: plural(M.nightsOf(t), 'night') }) : T('Yours · the trip has {nights}', { nights: plural(M.nightsOf(t), 'night') })}</div></div>
-            <button class="btn dark round step rim rim-dark" data-act="step" data-target="sec" data-field="nights" data-d="-1" data-min="0" data-max="365" aria-label="${T('One night fewer')}"${nights <= 0 ? ' disabled' : ''}>${icon('minus', { w: 1.8 })}</button>
-            <span class="count">${nights}</span>
-            <button class="btn dark round step rim rim-dark" data-act="step" data-target="sec" data-field="nights" data-d="1" data-min="0" data-max="365" aria-label="${T('One more night')}">${icon('plus', { w: 1.8 })}</button></div></div>
-          ${sec.nights != null ? `<p class="dnote"><button class="btn dark rim rim-dark" style="min-height:34px" data-act="nights-auto">${T("Follow the trip's nights")}</button></p>` : ''}
+            ${stepBtn('sec', 'nights', -1, 0, 365, T('One night fewer'), nights <= 0)}
+            <span class="count" data-of="nights">${nights}</span>
+            ${stepBtn('sec', 'nights', 1, 0, 365, T('One more night'), nights >= 365)}</div></div>
+          ${sec.nights != null ? `<p class="dnote"><button class="btn" style="min-height:34px" data-act="nights-auto">${T("Follow the trip's nights")}</button></p>` : ''}
           ${result(`${price(sec.nightly || 0, cur)} ${esc(cur)} × ${plural(nights, 'night')}`, row.amount, cur)}
           <div class="actions">${closeBtn()}</div>` };
       }
       case 'cleaning': {
         const p = D.STAYS[sec.platform];
         const est = M.stayNights(sec, t) > 0 ? (sec.nightly || 0) * p.cleaning : 0;
-        return { title: T('Cleaning'), sub: T(p.name), face: 'neutral', body: `
+        return { title: T('Cleaning'), sub: T(p.name), body: `
           <div class="field"><span class="lbl">${T('Cleaning fee, once per stay')}</span>${moneyWell(cur, 'data-target="sec" data-field="cleaning" data-nullable', sec.cleaning, price(est, cur))}</div>
           <p class="dnote">${esc(T(p.cleaningNote))}${p.cleaning ? T(': ~{price} here', { price: `${price(est, cur)} ${esc(cur)}` }) : ''}. ${T("Leave it empty to use the estimate, or type the listing's fee.")}</p>
           ${result(sec.cleaning != null ? T('Your price') : T('Estimate'), row.amount, cur)}
@@ -664,7 +693,7 @@
       }
       case 'service': {
         const p = D.STAYS[sec.platform];
-        return { title: T('Service fee'), sub: T(p.name), face: 'neutral', body: `
+        return { title: T('Service fee'), sub: T(p.name), body: `
           <div class="field"><span class="lbl">${T('Of nights and cleaning')}</span>${pctWell('data-target="sec" data-field="service" data-nullable', sec.service, String(p.service))}</div>
           <p class="dnote">${esc(T(p.serviceNote))}: ${T("up to {pct}% where it's charged. Some listings already include it in the price; type 0 for those.", { pct: p.service })}</p>
           ${result(T('{pct}% of {amount}', { pct: +(row ? row.pct : 0).toFixed(2), amount: `${price((sec.nightly || 0) * M.stayNights(sec, t) + (s.rows.find((x) => x.key === 'cleaning') || {}).amount, cur)} ${esc(cur)}` }), row ? row.amount : 0, cur)}
@@ -672,7 +701,7 @@
       }
       case 'taxes': {
         const p = D.STAYS[sec.platform];
-        return { title: T('Taxes'), sub: T(p.name), face: 'neutral', body: `
+        return { title: T('Taxes'), sub: T(p.name), body: `
           <div class="field"><span class="lbl">${T('Tax rate, on nights and cleaning')}</span>${pctWell('data-target="sec" data-field="tax" data-nullable', sec.tax, String(p.tax))}</div>
           <div class="field"><span class="lbl">${T('City tax, a person a night')}</span>${moneyWell(cur, 'data-target="sec" data-field="cityTax"', sec.cityTax || null, '0')}</div>
           <p class="dnote">${esc(T(p.taxNote))}, ${T('about {pct}% on average. Many European cities add a city tax of 1 to 10 euros a person a night; type it if you know it.', { pct: p.tax })}</p>
@@ -680,7 +709,7 @@
           <div class="actions">${closeBtn()}</div>` };
       }
       case 'foodService': {
-        return { title: T('Service and tips'), sub: T('Food & drink'), face: 'neutral', body: `
+        return { title: T('Service and tips'), sub: T('Food & drink'), body: `
           <div class="field"><span class="lbl">${T('On top of food and drink')}</span>${pctWell('data-target="sec" data-field="service"', sec.service, '0')}</div>
           <p class="dnote">${T("The workbook's service fee: 10% is usual where service isn't in the price. Type 0 where it is.")}</p>
           ${result(T('{pct}% of {amount}', { pct: +row.pct.toFixed(2), amount: `${price(s.rows.filter((x) => x.kind === 'item').reduce((a, x) => a + x.amount, 0), cur)} ${esc(cur)}` }), row.amount, cur)}
@@ -693,29 +722,29 @@
         const list = D.CURRENCIES.filter((c) => !q || (c.code + ' ' + c.name + ' ' + curName(c.code, '')).toLowerCase().includes(q));
         const rowsHTML = list.map((c) => {
           const v = R.rate(c.code, h);
-          return `<button class="row" data-act="choose-cur" data-val="${c.code}">${flag(c.code, 28)}
-            <div class="words"><div class="name">${c.code}</div><div class="detail">${esc(curName(c.code, c.name))}</div></div>
+          return `<button class="row" data-act="choose-cur" data-val="${c.code}">${flag(c.code)}
+            <div class="words"><div class="name">${esc(curName(c.code, c.name))}</div><div class="detail">${c.code}</div></div>
             <span class="value">${c.code === h || !isFinite(v) ? '' : price(v, h) + ' ' + esc(h)}</span>
             ${curNow === c.code ? icon('check', { cls: 'check', w: 2 }) : ''}</button>`;
         }).join('');
-        return { title: forTrip ? T('Trip currency') : T('Home currency'), sub: forTrip ? T('What you pay in there') : T('What totals add up in'), face: 'focused', body: `
+        return { title: forTrip ? T('Trip currency') : T('Home currency'), sub: forTrip ? T('What you pay in there') : T('What totals add up in'), body: `
           <input class="well search" data-target="ui" data-field="query" value="${esc(d.query || '')}" placeholder="${T('Search')}" autocomplete="off" aria-label="${T('Search currencies')}">
           <div class="picker">${rowsHTML || `<p class="empty">${T('No currency by that name.')}</p>`}</div>` };
       }
       case 'trip':
-        return { title: T('Trip'), sub: `${plural(t.days, 'day')} · ${plural(t.people, 'person')}`, face: 'neutral', body: `
+        return { title: T('Trip'), sub: `${plural(t.days, 'day')} · ${plural(t.people, 'person')}`, body: `
           <div class="field"><span class="lbl">${T('Name')}</span><input class="well text" data-target="trip" data-field="name" value="${esc(t.name)}" maxlength="40" autocomplete="off" placeholder="${T('Where to?')}" enterkeyhint="done"></div>
           <div class="actions">
-            <button class="btn dark rim rim-dark" data-act="dup-trip" data-id="${esc(t.id)}">${icon('copy')}${T('Duplicate')}</button>
-            <button class="btn dark rim rim-dark" data-act="ask-delete" data-id="${esc(t.id)}">${icon('trash')}${T('Delete')}</button>
+            <button class="btn" data-act="dup-trip" data-id="${esc(t.id)}">${icon('copy')}${T('Duplicate')}</button>
+            <button class="btn" data-act="ask-delete" data-id="${esc(t.id)}">${icon('trash')}${T('Delete')}</button>
           </div>
           <div class="actions" style="margin-top:10px">${closeBtn()}</div>` };
       case 'delete': {
         const victim = S.trips.find((x) => x.id === d.id);
         if (!victim) return null;
-        return { title: T('Delete trip'), sub: victim.name, face: 'worried', body: `
+        return { title: T('Delete trip'), sub: victim.name, body: `
           <p class="dlg-text">${T('{name} and all its costs will be gone from this device.', { name: esc(victim.name) })}</p>
-          <div class="actions"><button class="btn dark rim rim-dark" data-act="close">${T('Keep it')}</button><button class="btn lit rim rim-lit" data-act="delete-trip" data-id="${esc(victim.id)}">${T('Delete')}</button></div>` };
+          <div class="actions"><button class="btn" data-act="close">${T('Keep it')}</button><button class="btn lit" data-act="delete-trip" data-id="${esc(victim.id)}">${T('Delete')}</button></div>` };
       }
       case 'fees': {
         // what paying in another currency costs, with this trip's numbers
@@ -731,7 +760,7 @@
           </div>
           <p class="dnote">${T('What 1 {cur} costs you each way, today.', { cur })}</p>` : '';
         if (d.pay === 'card') {
-          return { title: T('Card fee'), sub: T('What paying by card abroad costs'), face: 'thinking', body: `
+          return { title: T('Card fee'), sub: T('What paying by card abroad costs'), body: `
             <div class="explain"><div class="ex on"><span class="lbl">${icon('card')}${T('Card fee')}</span>
               <p>${T('Paying by card abroad, your bank converts at about the market rate and adds its foreign transaction fee, usually 1–3% (some cards charge nothing). If a shop or ATM offers to charge you in your own currency, say no: their rate is usually worse.')}</p></div></div>
             ${compare}
@@ -739,7 +768,7 @@
             <div class="actions">${closeBtn()}</div>` };
         }
         const route = cashRouteSeg(t);
-        return { title: T('Cash rate'), sub: foreign ? T('What {cur} in cash costs you', { cur }) : T('What cash costs you'), face: 'thinking', body: `
+        return { title: T('Cash rate'), sub: foreign ? T('What {cur} in cash costs you', { cur }) : T('What cash costs you'), body: `
           <div class="explain"><div class="ex on"><span class="lbl">${icon('cash')}${c.route === 'usd' ? T('Dollars, changed there') : T("The exchange house's rate")}</span>
             <p>${c.route === 'usd'
               ? T('You buy dollars at home and change them into {cur} there. Type what a dollar costs at home and how many {cur} it gets you there (the "buy" rate for dollars on their board).', { cur })
@@ -750,7 +779,7 @@
           <div class="actions">${closeBtn()}</div>` };
       }
       case 'message':
-        return { title: d.title, sub: d.sub || '', face: d.face || 'neutral', body: `<p class="dlg-text">${esc(d.text)}</p><div class="actions">${closeBtn(T('OK'))}</div>` };
+        return { title: d.title, sub: d.sub || '', body: `<p class="dlg-text">${esc(d.text)}</p><div class="actions">${closeBtn(T('OK'))}</div>` };
     }
     return null;
   }
@@ -773,7 +802,6 @@
   }
 
   // ---------------------------------------------------------------- drawing
-  let dialogFace = null;
   function render() {
     const t = trip();
     r = compute(t);
@@ -788,13 +816,14 @@
     renderTabs();
     renderPill();
     renderDialog(t);
-    initFaces();
+    placeFrames();
+    watchParts();
   }
 
   function renderTabs() {
-    const tabs = [['plan', 'suitcase', 'Plan'], ['summary', 'widgets', 'Summary'], ['trips', 'globe', 'Trips'], ['rates', 'rates', 'Rates']];
-    morph($('#tabbar'), `<div class="tabbar-inner">${tabs.map(([id, ic, name]) =>
-      `<button role="tab" class="tab-${id}" data-act="tab" data-tab="${id}" aria-selected="${ui.tab === id}" aria-controls="page-${id}">${icon(ic, { filled: ui.tab === id, w: 1.7 })}${T(name)}</button>`).join('')}</div>`);
+    const tabs = [['plan', 'Plan'], ['summary', 'Summary'], ['trips', 'Trips'], ['rates', 'Rates']];
+    morph($('#tabbar'), `<div class="tabbar-inner">${tabs.map(([id, name]) =>
+      `<button role="tab" class="tab-${id}" data-act="tab" data-tab="${id}" aria-selected="${ui.tab === id}" aria-controls="page-${id}">${icon(id)}<span>${T(name)}</span></button>`).join('')}<span class="glide" data-key="glide" aria-hidden="true"></span></div>`);
   }
 
   function renderPill() {
@@ -822,25 +851,62 @@
     if (opening) {
       layer.hidden = false;
       document.body.style.overflow = 'hidden';
-      if (!dialogFace) dialogFace = new NovaFace($('#dlg-face'), { expression: 'neutral' });
-      dialogFace.snap(c.face === 'focused' ? 'neutral' : c.face);
-      dialogFace.rest(c.face === 'focused' ? 'neutral' : c.face);
-      if (ui.dialog.flash) dialogFace.flash(ui.dialog.flash, 1600);
+      MO.pageIn($('.dialog', layer), 0);
       const first = ui.dialog.focus && $(ui.dialog.focus, layer);
       requestAnimationFrame(() => (first || $('.dialog', layer)).focus({ preventScroll: true }));
     }
   }
 
-  function initFaces() {
-    for (const el of $$('.face[data-face]')) {
-      if (!el.nova) el.nova = new NovaFace(el, { expression: 'neutral' });
-    }
+  // ---------------------------------------------------------------- motion
+  /** The plan's driver display starts up, as the car's does. */
+  const bootHero = () => MO.boot($('#page-plan .hero'), money);
+  /** The summary's figure counts up, its bar lights up left to right and its rows fill. */
+  function summaryIn(root) {
+    if (!root) return;
+    MO.countUp($('.sum-fig .total', root), money, 300, 1000);
+    MO.ignite($$('.bar span', root), 420, 110);
+    MO.fill($$('.band-track span', root), 560, 90);
   }
-
-  /** The face on screen reacts: the dialog's while one is open, else the page's. */
-  function react(name, ms) {
-    const f = ui.dialog && dialogFace ? dialogFace : (() => { const el = $(`#page-${ui.tab} .face`) || $('#page-plan .face'); return el && el.nova; })();
-    if (f) f.flash(name, ms || 1600);
+  /** What a page does as it comes into view, after rising. */
+  function arrive(tab) {
+    if (tab === 'plan') bootHero();
+    if (tab === 'summary') summaryIn($('#page-summary'));
+  }
+  /** Moving to another page: it rises from the bottom, a light opens along the top and glides along the tab bar. */
+  function goTo(tab, from) {
+    const order = tabOrder();
+    MO.pageIn($('#page-' + tab));
+    const btn = $(`#tabbar [data-tab="${tab}"]`);
+    if (btn && from !== tab) {
+      const box = btn.getBoundingClientRect();
+      MO.navigate($('#nav-sweep'), $('#tabbar .glide'), Math.max(0, order.indexOf(from)), order.indexOf(tab), order.length, (box.left + box.width / 2) / window.innerWidth);
+    }
+    arrive(tab);
+  }
+  // each section's parts light up once as they come into view, and again for each trip opened
+  let litParts = new WeakSet();
+  const partsIO = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting || litParts.has(e.target)) continue;
+      litParts.add(e.target);
+      partsIO.unobserve(e.target);
+      MO.ignite(e.target.children, 120, 110);
+    }
+  }) : null;
+  function watchParts() {
+    if (!partsIO) return;
+    for (const p of $$('.parts')) if (!litParts.has(p)) partsIO.observe(p);
+  }
+  function relightParts() {
+    if (!partsIO) return;
+    litParts = new WeakSet();
+    partsIO.disconnect();
+    watchParts();
+  }
+  /** A stepped number rolls up into place. */
+  function rollValue(field) {
+    const v = $(`#layer:not([hidden]) [data-of="${field}"]`) || $(`[data-of="${field}"]`);
+    MO.roll(v);
   }
 
   // ---------------------------------------------------------------- changes
@@ -885,7 +951,7 @@
 
   function step(el) {
     const obj = targetOf(el);
-    if (!obj) return;
+    if (!obj) return false;
     const f = el.dataset.field, min = +el.dataset.min, max = +el.dataset.max;
     let cur = obj[f];
     if (f === 'nights' && cur == null) cur = M.stayNights(obj, trip());
@@ -896,24 +962,44 @@
     return true;
   }
 
+  /** Opens a trip on the plan: the plan rises, and its display starts up. */
+  function openOnPlan(id) {
+    const from = ui.tab;
+    if (id) S.open(id);
+    ui.tab = 'plan'; ui.scroll.plan = 0;
+    render(); window.scrollTo(0, 0); centreChip(false);
+    relightParts();
+    goTo('plan', from);
+    if (wideMQ.matches) summaryIn($('#side'));
+  }
+
   function act(el, e) {
     const a = el.dataset.act, t = trip();
     switch (a) {
       case 'tab': {
-        if (ui.tab === el.dataset.tab) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-        ui.scroll[ui.tab] = window.scrollY;
-        ui.tab = el.dataset.tab;
+        const to = el.dataset.tab, from = ui.tab;
+        if (from === to) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+        ui.scroll[from] = window.scrollY;
+        ui.tab = to;
         render();
-        const page = $('#page-' + ui.tab);
-        page.classList.remove('page-in'); void page.offsetWidth; page.classList.add('page-in');
-        window.scrollTo(0, ui.scroll[ui.tab] || 0);
-        react('playful', 1100);
-        if (ui.tab === 'rates') R.refresh(home(), liveCurrencies(), false);
+        window.scrollTo(0, ui.scroll[to] || 0);
+        goTo(to, from);
+        if (to === 'rates') R.refresh(home(), liveCurrencies(), false);
         return;
       }
-      case 'display':
+      case 'display': {
         S.settings.display = el.dataset.val;
-        S.save(); render(); react('playful', 1000);
+        S.save(); render();
+        const hero = $('#page-plan .hero');
+        MO.countUp($('.hero-total', hero), money, 0, 700);
+        for (const v of $$('.ro-val', hero)) MO.roll(v);
+        return;
+      }
+      case 'per':
+        if (ui.per === el.dataset.val) return;
+        ui.per = el.dataset.val;
+        render();
+        for (const root of [$('#page-summary'), $('#side')]) MO.countUp($('.sum-fig .total', root), money, 0, 700);
         return;
       case 'set': {
         const obj = targetOf(el);
@@ -933,12 +1019,12 @@
         const from = M.sectionCurrency(sec, t, S.settings);
         sec.currency = v;
         convertSection(sec, from, M.sectionCurrency(sec, t, S.settings));
-        changed(); react('playful', 1000);
+        changed();
         return;
       }
       case 'step':
         if (e && e.detail !== 0 && e.type === 'click' && holdFired) return; // the hold already stepped
-        step(el);
+        if (step(el)) rollValue(el.dataset.field);
         return;
       case 'open': {
         const dlg = el.dataset.dlg;
@@ -957,20 +1043,20 @@
       case 'airline':
         t.sections.flights.airline = el.dataset.val;
         ui.dialog.view = null;
-        changed(); react('excited');
+        changed();
         return;
       case 'add-item': {
         const sec = t.sections[el.dataset.sec];
         const it = D.item('', 0, 'person', 'once');
         sec.items.push(it);
-        openDialog({ type: 'item', sec: el.dataset.sec, id: it.id, isNew: true, focus: 'input[data-field="name"]', flash: 'excited' }, el);
+        openDialog({ type: 'item', sec: el.dataset.sec, id: it.id, isNew: true, focus: 'input[data-field="name"]' }, el);
         return;
       }
       case 'item-delete': {
         const d = ui.dialog, sec = t.sections[d.sec];
         sec.items = sec.items.filter((x) => x.id !== d.id);
         ui.dialog = null;
-        changed(); react('sad');
+        changed();
         return;
       }
       case 'nights-auto':
@@ -998,7 +1084,7 @@
           R.refresh(code, liveCurrencies(), true);
         }
         ui.dialog = null;
-        changed(); react('excited');
+        changed();
         R.refresh(home(), liveCurrencies(), false);
         return;
       }
@@ -1007,35 +1093,33 @@
         if (t.rateMode === 'manual' && !(t.manualRate > 0)) t.manualRate = roundTo(R.rate(t.currency, home()), home());
         changed();
         return;
-      case 'isolate': {
-        const c = el.dataset.cat;
-        ui.isolate = ui.isolate === c ? null : c;
-        ui.hover = null;
+      case 'isolate':
+        if (ui.isolate === el.dataset.cat && chosen() === el.dataset.cat) return;
+        ui.isolate = el.dataset.cat;
         render();
         return;
-      }
       case 'open-trip':
-        S.open(el.dataset.id);
-        ui.tab = 'plan'; ui.scroll.plan = 0;
-        render(); window.scrollTo(0, 0); centreChip(false); react('happy', 1500);
+        openOnPlan(el.dataset.id);
         return;
       case 'switch-trip': {
         if (el.dataset.id === S.active.id) return;
         S.open(el.dataset.id);
-        ui.hover = null;
         render();
-        const page = $('#page-' + ui.tab);
-        page.classList.remove('page-in'); void page.offsetWidth; page.classList.add('page-in');
         window.scrollTo(0, 0);
         centreChip(true);
-        react('happy', 1100);
+        relightParts();
+        const page = $('#page-' + ui.tab);
+        MO.glint($('.strip-frame', page));
+        MO.rise(Array.from(page.children).slice(2, 10), 60);
+        arrive(ui.tab);
+        if (wideMQ.matches) summaryIn($('#side'));
         return;
       }
       case 'dup-trip': {
         const copy = S.duplicate(el.dataset.id);
         ui.dialog = null;
-        if (copy) { S.open(copy.id); }
-        render(); react('excited');
+        if (copy) S.open(copy.id);
+        render();
         return;
       }
       case 'ask-delete':
@@ -1044,22 +1128,17 @@
       case 'delete-trip':
         S.remove(el.dataset.id);
         ui.dialog = null;
-        render(); react('sad');
+        render();
         return;
-      case 'new-trip': {
-        const nt = S.add(D.blankTrip(home(), trip().currency, T));
-        ui.tab = 'plan'; ui.scroll.plan = 0;
-        render(); window.scrollTo(0, 0); centreChip(false);
+      case 'new-trip':
+        S.add(D.blankTrip(home(), trip().currency, T));
+        openOnPlan(null);
         openDialog({ type: 'trip', focus: 'input[data-field="name"]' });
-        react('excited');
-        void nt;
         return;
-      }
       case 'export': {
         const name = `trips-${new Date().toISOString().slice(0, 10)}.json`;
         if (window.TripAndroid) { // the Android app saves through the system's file picker
           window.TripAndroid.save(name, S.exportJSON());
-          react('approve', 1500);
           return;
         }
         const blob = new Blob([S.exportJSON()], { type: 'application/json' });
@@ -1068,15 +1147,14 @@
         link.href = url; link.download = name;
         document.body.appendChild(link); link.click(); link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 2000);
-        react('approve', 1500);
         return;
       }
       case 'import':
         $('#import-file').click();
         return;
       case 'refresh':
-        R.refresh(home(), liveCurrencies(), true).then((st) => react(st.error ? 'confused' : 'approve', st.error ? 2200 : 1500));
-        renderPill(); react('thinking', 1500);
+        R.refresh(home(), liveCurrencies(), true);
+        renderPill();
         return;
       case 'close':
         closeDialog();
@@ -1088,12 +1166,40 @@
 
   // ---------------------------------------------------------------- events
   let holdTimer = 0, holdFired = false;
+  let swallowClick = false; // the click that ends a swipe across a switch
   document.addEventListener('click', (e) => {
+    if (swallowClick) { swallowClick = false; e.preventDefault(); return; }
     const el = e.target.closest('[data-act]');
     if (!el || el.disabled) return;
     if (el.closest('.layer') === null && ui.dialog && el.dataset.act !== 'close') return;
+    const round = e.target.closest('.btn.round');
+    if (round && !round.disabled) MO.ring(round);
+    const sw = el.closest('.seg');
     act(el, e);
+    if (sw && sw.isConnected) MO.glint($('.seg-pill', sw));
   });
+
+  // a switch can be swiped across: the lit frame moves one place towards the swipe
+  let swipe = null;
+  document.addEventListener('pointerdown', (e) => {
+    const sw = e.target.closest && e.target.closest('.seg');
+    swipe = sw && e.isPrimary ? { sw, x: e.clientX, y: e.clientY } : null;
+  });
+  document.addEventListener('pointerup', (e) => {
+    if (!swipe) return;
+    const { sw, x, y } = swipe;
+    swipe = null;
+    const dx = e.clientX - x;
+    if (Math.abs(dx) < 24 || Math.abs(dx) < Math.abs(e.clientY - y)) return;
+    const btns = $$('button', sw), at = btns.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
+    const next = btns[Math.max(0, Math.min(btns.length - 1, at + (dx > 0 ? 1 : -1)))];
+    swallowClick = true;
+    setTimeout(() => { swallowClick = false; }, 350);
+    if (!next || next === btns[at] || next.disabled || (ui.dialog && !sw.closest('.layer'))) return;
+    act(next, null);
+    if (sw.isConnected) MO.glint($('.seg-pill', sw));
+  });
+  document.addEventListener('pointercancel', () => { swipe = null; });
 
   // steppers repeat while held
   document.addEventListener('pointerdown', (e) => {
@@ -1108,7 +1214,7 @@
   document.addEventListener('pointerup', stopHold);
   document.addEventListener('pointercancel', stopHold);
 
-  // a typed comma is the decimal point (Nova: thousands' commas are put in for you)
+  // a typed comma is the decimal point (thousands' commas are put in for you)
   document.addEventListener('beforeinput', (e) => {
     const el = e.target;
     if (!el.matches || !el.matches('input[data-num]') || e.data !== ',') return;
@@ -1144,13 +1250,6 @@
     changed();
   });
 
-  document.addEventListener('focusin', (e) => {
-    if (e.target.matches && e.target.matches('#layer input')) { if (dialogFace) dialogFace.rest('thinking'); }
-  });
-  document.addEventListener('focusout', (e) => {
-    if (e.target.matches && e.target.matches('#layer input')) { if (dialogFace) dialogFace.rest('neutral'); }
-  });
-
   document.addEventListener('keydown', (e) => {
     if (!ui.dialog) return;
     if (e.key === 'Escape') { e.preventDefault(); closeDialog(); return; }
@@ -1171,24 +1270,6 @@
     }
   });
 
-  // the donut answers the pointer: the hovered slice stands out and the middle names it
-  document.addEventListener('pointerover', (e) => {
-    const seg = e.target.closest && e.target.closest('[data-seg]');
-    if (!seg || e.pointerType === 'touch') return;
-    if (ui.hover !== seg.dataset.cat) { ui.hover = seg.dataset.cat; render(); }
-  });
-  document.addEventListener('pointerout', (e) => {
-    if (!ui.hover || !e.target.closest || !e.target.closest('[data-donut]')) return;
-    if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('[data-seg]')) return;
-    ui.hover = null; render();
-  });
-
-  // flags that don't load become a disc with the code
-  document.addEventListener('error', (e) => {
-    const img = e.target;
-    if (img && img.tagName === 'IMG' && img.dataset.cc) { failedFlags.add(img.dataset.cc); img.remove(); }
-  }, true);
-
   $('#import-file').addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = '';
@@ -1196,14 +1277,15 @@
     try {
       const n = S.importJSON(await file.text());
       render();
-      openDialog({ type: 'message', title: T('Imported'), sub: file.name, text: T('{trips} added to this device.', { trips: plural(n, 'trip') }), face: 'happy' });
+      openDialog({ type: 'message', title: T('Imported'), sub: file.name, text: T('{trips} added to this device.', { trips: plural(n, 'trip') }) });
       R.refresh(home(), liveCurrencies(), false);
     } catch (err) {
-      openDialog({ type: 'message', title: T("Couldn't import"), sub: file.name, text: T("That file isn't a trip backup. Export one from the Trips page and try it again."), face: 'saddown' });
+      openDialog({ type: 'message', title: T("Couldn't import"), sub: file.name, text: T("That file isn't a trip backup. Export one from the Trips page and try it again.") });
     }
   });
 
   wideMQ.addEventListener('change', render);
+  window.addEventListener('resize', placeFrames);
   R.onChange(() => render());
   window.addEventListener('pagehide', () => S.saveNow());
   document.addEventListener('visibilitychange', () => { if (document.hidden) S.saveNow(); });
@@ -1217,7 +1299,10 @@
   }
   render();
   centreChip(false);
-  requestAnimationFrame(() => react('happy', 1500));
+  placeFrames();
+  MO.pageIn($('#page-' + ui.tab));
+  arrive(ui.tab);
+  if (wideMQ.matches) summaryIn($('#side'));
   R.refresh(home(), liveCurrencies(), false);
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !window.TripAndroid) {
     navigator.serviceWorker.register('sw.js').catch(() => { /* offline support is a bonus */ });

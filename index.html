@@ -10,13 +10,12 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="preload" href="fonts/jost-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/jost-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/jost-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<!-- Nova, Worldly's visual language (github.com/daveroz/Nova_Visuals), vendored as it is -->
-<link rel="stylesheet" href="vendor/nova/tokens/nova.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
-<body class="room">
+<body>
 <div class="shell" id="shell">
   <div class="col main">
     <main class="page" id="page-plan" aria-label="Plan"></main>
@@ -29,6 +28,7 @@
 
 <div class="page-shade" aria-hidden="true"></div>
 <div class="page-fade" aria-hidden="true"></div>
+<span class="nav-sweep" id="nav-sweep" aria-hidden="true"></span>
 <div id="pill-slot"></div>
 <nav class="tabbar" id="tabbar" role="tablist" aria-label="Pages"></nav>
 
@@ -36,19 +36,14 @@
 <div class="layer" id="layer" hidden>
   <div class="dim" data-act="close"></div>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title" tabindex="-1">
-    <div class="head dhead">
-      <div class="face-disc"><div class="disc"></div><div class="face" id="dlg-face" data-keep></div><span class="rim rim-ring"></span></div>
-      <div class="dwords"><h2 class="title" id="dlg-title"></h2><p class="sub" id="dlg-sub"></p></div>
-    </div>
+    <div class="dhead"><h2 class="title" id="dlg-title"></h2><p class="sub" id="dlg-sub"></p></div>
     <div id="dlg-body"></div>
   </div>
 </div>
 <input type="file" id="import-file" accept="application/json,.json" hidden>
 
-<script src="vendor/nova/tokens/light.js"></script>
+<!-- line icons from Nova, Worldly's visual language (github.com/daveroz/Nova_Visuals), vendored as they are -->
 <script src="vendor/nova/icons/icons.js"></script>
-<script src="vendor/nova/face/eyes.js"></script>
-<script src="vendor/nova/face/face.js"></script>
 <script src="js/icons-extra.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/data.js"></script>
@@ -56,6 +51,7 @@
 <script src="js/rates.js"></script>
 <script src="js/store.js"></script>
 <script src="js/morph.js"></script>
+<script src="js/motion.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

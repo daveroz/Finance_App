@@ -2,8 +2,8 @@
 
 Plan what a trip will cost before you go: flights, stays, food, getting around, experiences and insurance. Each section
 says whether you pay in your own currency or theirs, by card or in cash. The total shows in either currency, for the
-whole group, a person or a day. It is built on the **Trip** tab of `Finance_Book_2.xlsx` and dressed in
-[Nova](https://github.com/daveroz/Nova_Visuals), Worldly's visual language.
+whole group, a person or a day. It is built on the **Trip** tab of `Finance_Book_2.xlsx`, in a black-and-grey style
+after a car's driver display, with the car's lights in its motion.
 
 ## Run it
 
@@ -99,10 +99,10 @@ Each run's summary prints the APK's signing certificate (SHA-256), so you can ch
   optional city tax per person per night.
 - **Trips:** save as many as you like, duplicate one to compare versions, and export or import a JSON backup. Trips
   are kept in this browser (localStorage).
-- **Summary:** a donut of the trip's costs, one slice a category, clockwise from the top. Each slice carries its share
-  in a badge, and the trip total sits in the middle. Tap a slice, or a category in the legend, to lift it out, dim the
-  rest and show its amount in the middle. The category list below it is the table view, with totals and per-person
-  figures. Each saved trip shows a small donut on its tile.
+- **Summary:** the total for the whole trip, a person or a day, over one bar of the trip's costs, one part a
+  category. The chosen category is lit in its own colour and the rest dim to grey; tap a category in the list below
+  to choose another. The list is the table view, with each category's amount and share. Each saved trip shows a small
+  bar of its own on its tile.
 - **Rates:** your home currency, the rate source and its age, the card fee, the trip's cash rates, and a manual rate
   for card payments when you already know the rate your bank gives.
 - **English or Spanish:** the planner speaks Spanish when the phone is set to Spanish (any region), and English
@@ -175,31 +175,24 @@ The table is cached for an hour. Until the first answer arrives, the planner use
 works offline. In a browser, Wise usually refuses requests from a web page (CORS), so the daily table is the source
 you will normally see. The Android app gets Wise's live rate.
 
-## Nova
+## Look and motion
 
-`vendor/nova/` is copied unchanged from Nova_Visuals: tokens, light, icons, face and flags. What the planner takes from
-it:
+Black and steps of grey for every surface, square edges, round icon buttons and bold capitals for titles. Colour
+appears only where it means something, from one palette: the accent (clay, `#C18B68`) on a chosen switch and on the
+lines under the total, and one colour a category in the summary's bar.
 
-- the black room, navy glass cards with icy rims, one light (ice key `#8FCBFF`) and chrome big figures
-- bold, spaced capitals for labels and actions
-- one face per screen
-- one light pill at a time, the frosted tab bar, and dialogs that close on a tap outside or Escape
+- **The plan's total** sits on a driver display: four framed readouts (a person, a day, the other currency, nights)
+  round the trip total. Tap "In EUR" to show every total in the other currency.
+- **Switches** step from black to grey, cell by cell; a lit frame slides to the choice. Tap a word or swipe across.
+- **Subtotals** show what they are made of: the biggest parts in steps of grey, the rest together as "Other".
+- **The chart's colours:** clay, slate, sage, sand, rust and taupe, one a category and fixed. Only the chosen category
+  shows its colour, so no two of them have to be told apart side by side, and each is also named in the list.
 
-Some choices follow Nova's rules:
-
-- **Segmented controls, not switches:** each control states both of its choices, the way Nova's switches do.
-- **The donut, in Nova's terms:** thick slices on the navy glass with even gaps between them, a soft sheen across the
-  ring, a dotted inner circle, shares in small glass discs with icy rims, and the total in chrome in the middle. The
-  chosen slice is lifted out of the ring and glows, while the others dim, the way Nova lights one thing at a time.
-- **The chart's colours:** each category has its own hue (blue, magenta, yellow, violet, aqua, orange), the one place
-  the planner adds colours to Nova. Nova's green and amber are left out, because they are its status signals. The
-  hues were checked on the glass for colour-blind separation, and are ordered so the two pairs that look alike to
-  colour-blind eyes sit three places apart. Each slice is also named in the legend and the list below, so colour is
-  never the only label.
-
-- **Reading size:** Nova's small text (section titles, rows, values, labels, notes and hints) is drawn at 1.25 times
-  its size, and the words on controls (segmented controls, chips, buttons, the tab bar) at 1.12, so a phone reads it
-  without squinting. Big figures keep Nova's sizes. The two numbers are `--ts` and `--tc` at the top of `css/app.css`.
+The motion (`js/motion.js`) follows the car's lights. At start-up the readouts' frames are drawn in their own thin
+grey line while a small bright point runs along them, the accent lines draw out under the total, and the total counts
+up. Pages rise from the bottom while a light opens along the top and glides along the tab bar. A glint runs through a
+switch, a light runs once round a pressed round button, and charts light up from the left. With "reduce motion" on,
+nothing moves.
 
 The font is Futura 100 when it is installed on the device, and otherwise Jost (bundled, SIL OFL; see
 `fonts/JOST-OFL.txt`). Futura 100 is not redistributed.
@@ -208,14 +201,16 @@ The font is Futura 100 when it is installed on the device, and otherwise Jost (b
 
 ```
 index.html             the shell: pages, tab bar, dialog layer
-css/app.css            the planner's parts, on top of vendor/nova/tokens/nova.css
+css/app.css            the planner's look: colours, type, every part
 js/i18n.js             the Spanish for every phrase, and which language to show
 js/data.js             sections, currencies, seed rates, airlines, stay platforms, the sample trip
-js/model.js            the calculation: lines, subtotals, card fees and cash rates, totals, the donut's shares
+js/model.js            the calculation: lines, subtotals, card fees and cash rates, totals, each category's share
 js/rates.js            the rate chain and its cache
 js/store.js            saved trips and settings, backup import and export
 js/morph.js            patches the page in place so controls animate instead of jumping
+js/motion.js           the motion: start-up, page changes, switches, round buttons, charts
 js/app.js              rendering and interaction
+vendor/nova/icons/     line icons from Nova (github.com/daveroz/Nova_Visuals), vendored as they are
 js/icons-extra.js      extra glyphs drawn in Nova's icon style
 android/               the Android app: a full-screen web view over the bundled planner (MainActivity.java)
 .github/workflows/     builds, signs and publishes the APK

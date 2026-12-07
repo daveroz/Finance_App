@@ -223,6 +223,13 @@
     'Trip currency': 'Moneda del viaje', 'What you pay in there': 'En la que pagas allá', 'What totals add up in': 'En la que se suman los totales',
     'Search currencies': 'Buscar monedas', 'No currency by that name.': 'No hay una moneda con ese nombre.',
     'Trip': 'Viaje', 'Name': 'Nombre', 'Where to?': '¿A dónde?', 'Duplicate': 'Duplicar', 'Delete': 'Eliminar',
+    // the driver display, the sections' parts and the summary's bar
+    'In {cur}': 'En {cur}', 'Show totals in {cur}': 'Mostrar los totales en {cur}', ' · market rate': ' · tasa del mercado',
+    'Price in': 'Precio en', 'Paid by': 'Pago con', 'Other': 'Otros', 'Costs in this section: {list}': 'Gastos de esta sección: {list}',
+    'Show it': 'Mostrar', 'Whole trip': 'Todo el viaje', "Bar chart of the trip's costs: {list}": 'Gráfico de barras de los gastos del viaje: {list}',
+    'Add a price and the bar fills in': 'Agrega un precio y la barra se llena',
+    'Tap a category to see its part of the bar.': 'Toca una categoría para ver su parte de la barra.',
+    'Each category gets its own colour on the bar.': 'Cada categoría tiene su propio color en la barra.',
     'Delete trip': 'Eliminar viaje', '{name} and all its costs will be gone from this device.': '{name} y todos sus gastos se borrarán de este dispositivo.',
     'Keep it': 'Conservarlo', 'Market rate': 'Tasa del mercado', 'The mid-market rate': 'La tasa media del mercado',
     ' (your own)': ' (la tuya)', 'By card': 'Con tarjeta', '+{pct} card fee': '+{pct} de comisión de tarjeta',
