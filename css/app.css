@@ -83,15 +83,17 @@ button { -webkit-tap-highlight-color: transparent; }
 .num-tab { font-variant-numeric: tabular-nums; }
 
 /* ------------------------------------------------------------------ the trips, side by side at the top */
-/* a recessed track like Nova's segmented control, scrolling sideways when the trips don't fit; the open trip on the
-   raised pill */
+/* a recessed track like Nova's segmented control, the open trip on the raised pill. The trips share the track like a
+   segmented control's options (equal widths, a long name keeping its own), so the first and last sit snug in its
+   corners; when they don't fit, each keeps its own width and the track scrolls sideways. */
 .trip-bar { display: flex; align-items: center; gap: 8px; margin: -8px 0 var(--gap); }
 .strip { flex: 1; min-width: 0; display: flex; gap: 2px; padding: 4px; border-radius: var(--r-track); background: var(--track);
   box-shadow: inset 0 0 0 0.8px rgb(var(--ice-rgb) / 0.05); overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
 .strip::-webkit-scrollbar { display: none; }
-.chip { position: relative; flex: none; max-width: 190px; min-height: 36px; padding: 0 15px; border: 0; border-radius: 11.6px;
-  background: none; color: var(--off); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.chip { position: relative; flex: 1 0 0; min-width: max-content; min-height: 36px; padding: 0 15px; border: 0; border-radius: 11.6px;
+  background: none; color: var(--off); cursor: pointer; white-space: nowrap;
   font: 700 calc(9.6px * var(--tc))/1 var(--font); letter-spacing: 0.14em; text-transform: uppercase; transition: color 240ms var(--ease-decel); }
+.chip-name { display: block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
 .chip.on { color: var(--on); background: linear-gradient(180deg, var(--pill-top), var(--pill-bottom)); box-shadow: 0 1.5px 4px rgb(0 0 0 / 0.4); }
 .chip.on::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
   background: linear-gradient(180deg, rgb(var(--ice-rgb) / 0.2), rgb(var(--ice-rgb) / 0.05) 20%, transparent 50%);

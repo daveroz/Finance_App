@@ -94,7 +94,7 @@
   /** The saved trips side by side at the top of the plan and the summary: one tap switches, + starts a new one. */
   function tripBar() {
     const cur = S.active.id;
-    const chips = S.trips.map((x) => `<button class="chip${x.id === cur ? ' on' : ''}" data-act="switch-trip" data-id="${esc(x.id)}" data-key="chip-${esc(x.id)}" aria-pressed="${x.id === cur}">${esc(x.name.trim() || T('New trip'))}</button>`).join('');
+    const chips = S.trips.map((x) => `<button class="chip${x.id === cur ? ' on' : ''}" data-act="switch-trip" data-id="${esc(x.id)}" data-key="chip-${esc(x.id)}" aria-pressed="${x.id === cur}"><span class="chip-name">${esc(x.name.trim() || T('New trip'))}</span></button>`).join('');
     return `<div class="trip-bar" data-key="trip-bar">
         <nav class="strip" aria-label="${T('Your trips')}">${chips}</nav>
         <button class="btn dark round sm rim rim-dark" data-act="new-trip" aria-label="${T('New trip')}">${icon('plus', { w: 1.8 })}</button>
