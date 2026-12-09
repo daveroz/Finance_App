@@ -496,7 +496,7 @@
     const st = backupState();
     if (!st) return '';
     const detail = st.busy ? T('Working…')
-      : !st.connected ? T('Not connected. Connect it once, then backups run on their own.')
+      : !st.connected ? (st.lastError ? T("Couldn't connect: {e}", { e: esc(st.lastError) }) : T('Not connected. Connect it once, then backups run on their own.'))
         : st.lastError ? T('Last try failed: {e}', { e: esc(st.lastError) })
           : st.last ? T('Last backup {when} · {size}', { when: ago(st.last), size: kb(st.lastSize || 0) }) : T('No backup yet');
     const controls = st.connected
@@ -505,7 +505,7 @@
         <div class="actions"><button class="btn" data-act="backup-now"${st.busy ? ' disabled' : ''}>${icon('upload')}${T('Back up now')}</button><button class="btn" data-act="backup-restore"${st.busy ? ' disabled' : ''}>${icon('download')}${T('Restore')}</button></div>
         <div class="actions"><button class="btn" data-act="backup-disconnect">${T('Disconnect')}</button></div>`
       : `<div class="actions"><button class="btn lit" data-act="backup-connect"${st.busy ? ' disabled' : ''}>${T('Connect Google Drive')}</button></div>`;
-    const setup = st.setupNeeded ? `<div class="pad"><p class="dlg-text" style="margin:0 0 8px">${T("Google hasn't been told about this app yet, so it can't let it into Drive. It takes a one-time setup in Google Cloud (see the README); it asks for these two:")}</p>
+    const setup = st.setupNeeded ? `<div class="pad"><p class="dlg-text" style="margin:0 0 8px">${T("Google lets the app into Drive only once it's registered in Google Cloud, a one-time setup (see the README). Register it with these two, exactly:")}</p>
         <div class="code-line">${esc(st.package || '')}</div><div class="code-line">SHA-1 ${esc(st.sha1 || '')}</div></div>` : '';
     return `<h2 class="section sec-title">${T('Google Drive backup')}</h2>
       <div class="card" style="margin-top:10px">
