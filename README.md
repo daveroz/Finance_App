@@ -58,7 +58,8 @@ build). It holds the keystore's password, a colon, then the keystore file in bas
 printf '%s:%s' "$PASSWORD" "$(base64 -w0 trip-planner.keystore)"
 ```
 
-The key inside is called `tripplanner` and shares the keystore's password. The password travels inside the secret,
+The same secret, unchanged, signs Monthwise too ([daveroz/Finance_Manager](https://github.com/daveroz/Finance_Manager)):
+one key for both apps. The key inside is called `tripplanner` and shares the keystore's password. The password travels inside the secret,
 not in the workflow, because this repository is public: with the password public, anyone who came across a copy of
 the keystore file could sign updates as you. (The older form, the keystore alone in `SIGNING_KEYSTORE_BASE64` and its
 password in `SIGNING_KEYSTORE_PASSWORD`, still works.)
