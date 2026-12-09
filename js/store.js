@@ -1,6 +1,7 @@
 /*
  * The saved trips and settings, kept in this browser (localStorage), saved a moment after each change. Exports and
- * imports a JSON backup so trips can move between devices.
+ * imports a JSON backup so trips can move between devices. In the Android app every save also goes to a file the
+ * app backs up (Android's own backup, and Google Drive when that is on), and a new phone starts from it.
  */
 (function (root) {
   const D = root.TripData;
@@ -10,7 +11,8 @@
 
   function fresh() {
     const t = D.sampleTrip(tr);
-    return { version: 1, settings: Object.assign({}, D.DEFAULT_SETTINGS), trips: [t], activeId: t.id };
+    // fresh: nothing planned yet, so a scheduled backup never replaces a real one with the sample trip
+    return { version: 1, settings: Object.assign({}, D.DEFAULT_SETTINGS), trips: [t], activeId: t.id, fresh: true };
   }
 
   const isCode = (c) => typeof c === 'string' && /^[A-Z]{3}$/.test(c);
@@ -57,32 +59,54 @@
     return trip;
   }
 
+  /** Settings and trips as the planner needs them, or null when it holds no trips. */
+  function normalize(s) {
+    if (!(s && Array.isArray(s.trips))) return null;
+    s = { version: 1, settings: s.settings, trips: s.trips.filter((t) => t && typeof t === 'object'), activeId: s.activeId, fresh: s.fresh === true };
+    if (!s.trips.length) return null;
+    s.settings = Object.assign({}, D.DEFAULT_SETTINGS, s.settings || {});
+    if (!isCode(s.settings.home)) s.settings.home = D.DEFAULT_SETTINGS.home;
+    const v = s.settings.cardFee;
+    if (!(typeof v === 'number' && v >= 0 && v < 100)) s.settings.cardFee = D.DEFAULT_SETTINGS.cardFee;
+    // cash spreads were settings once; cash now uses each trip's exchange rates
+    for (const k of ['cashFee', 'cashUsdFee', 'cashAbroadFee']) delete s.settings[k];
+    s.trips.forEach((t) => repair(t, s.settings.home));
+    if (!s.trips.some((t) => t.id === s.activeId)) s.activeId = s.trips[0].id;
+    if (!s.fresh) delete s.fresh;
+    return s;
+  }
+  const android = () => root.TripAndroid;
+
   function load() {
     try {
-      const s = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (s && Array.isArray(s.trips) && s.trips.length) {
-        s.settings = Object.assign({}, D.DEFAULT_SETTINGS, s.settings || {});
-        if (!isCode(s.settings.home)) s.settings.home = D.DEFAULT_SETTINGS.home;
-        const v = s.settings.cardFee;
-        if (!(typeof v === 'number' && v >= 0 && v < 100)) s.settings.cardFee = D.DEFAULT_SETTINGS.cardFee;
-        // cash spreads were settings once; cash now uses each trip's exchange rates
-        for (const k of ['cashFee', 'cashUsdFee', 'cashAbroadFee']) delete s.settings[k];
-        s.trips.forEach((t) => repair(t, s.settings.home));
-        if (!s.trips.some((t) => t.id === s.activeId)) s.activeId = s.trips[0].id;
-        return s;
-      }
+      const s = normalize(JSON.parse(localStorage.getItem(KEY) || 'null'));
+      if (s) return s;
     } catch (e) { /* first visit, or storage off */ }
+    // a new phone, or the app reinstalled: what Android's backup brought back, if anything
+    try {
+      const copy = android() && android().restored && android().restored();
+      const s = copy && normalize(JSON.parse(copy));
+      if (s) { s.fromBackup = true; return s; }
+    } catch (e) { /* nothing brought back */ }
     return fresh();
   }
 
   let data = load();
   let timer = 0;
 
+  const kept = () => { const { fromBackup, ...rest } = data; return rest; };
   function saveNow() {
     clearTimeout(timer);
-    try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch (e) { return false; }
+    let ok = true;
+    try { localStorage.setItem(KEY, JSON.stringify(kept())); } catch (e) { ok = false; }
+    // the app's copy, for its backups (a backup file, as Export writes it)
+    try { if (android() && android().snapshot) android().snapshot(JSON.stringify(Object.assign({ app: 'trip-planner' }, kept()))); } catch (e) { /* a bonus */ }
+    return ok;
   }
   function save() { clearTimeout(timer); timer = setTimeout(saveNow, 250); }
+  /** Something was planned: from now on the trips are worth backing up. */
+  function planned() { delete data.fresh; save(); }
+  if (data.fromBackup) { delete data.fromBackup; saveNow(); }
 
   const api = {
     get data() { return data; },
@@ -90,9 +114,9 @@
     get trips() { return data.trips; },
     get active() { return data.trips.find((t) => t.id === data.activeId) || data.trips[0]; },
     save, saveNow,
-    touch(trip) { (trip || api.active).updated = Date.now(); save(); },
+    touch(trip) { (trip || api.active).updated = Date.now(); planned(); },
     open(id) { if (data.trips.some((t) => t.id === id)) { data.activeId = id; save(); } },
-    add(trip) { data.trips.unshift(trip); data.activeId = trip.id; save(); return trip; },
+    add(trip) { data.trips.unshift(trip); data.activeId = trip.id; planned(); return trip; },
     duplicate(id) {
       const src = data.trips.find((t) => t.id === id);
       if (!src) return null;
@@ -100,14 +124,14 @@
       copy.id = D.uid(); copy.name = src.name + tr(' (copy)'); copy.created = copy.updated = Date.now();
       for (const c of D.CATEGORIES) copy.sections[c.id].items.forEach((it) => { it.id = D.uid(); });
       data.trips.splice(data.trips.indexOf(src) + 1, 0, copy);
-      save();
+      planned();
       return copy;
     },
     remove(id) {
       data.trips = data.trips.filter((t) => t.id !== id);
       if (!data.trips.length) data.trips.push(D.blankTrip(data.settings.home, undefined, tr));
       if (!data.trips.some((t) => t.id === data.activeId)) data.activeId = data.trips[0].id;
-      save();
+      planned();
     },
     exportJSON() { return JSON.stringify({ app: 'trip-planner', version: 1, exported: new Date().toISOString(), settings: data.settings, trips: data.trips }, null, 2); },
     /** Adds the trips of a backup (new ids where they clash). Returns how many came in. */
@@ -122,8 +146,22 @@
         if (data.trips.some((x) => x.id === trip.id)) trip.id = D.uid();
         data.trips.push(trip); n++;
       }
-      save();
+      planned();
       return n;
+    },
+    /** What a backup holds, without keeping it: for asking before it replaces what is here. */
+    peek(text) {
+      const j = JSON.parse(text);
+      const s = normalize(JSON.parse(JSON.stringify(j)));
+      if (!s) throw new Error('No trips in that backup');
+      return { state: s, trips: s.trips.length, names: s.trips.map((t) => t.name), exported: j.exported || null };
+    },
+    /** Replaces every trip and setting here with a backup's (Google Drive's). */
+    restore(text) {
+      data = api.peek(text).state;
+      delete data.fresh;
+      saveNow();
+      return data;
     },
   };
   root.TripStore = api;

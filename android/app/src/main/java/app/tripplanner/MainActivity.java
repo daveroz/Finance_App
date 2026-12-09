@@ -1,5 +1,6 @@
 package app.tripplanner;
 
+import android.accounts.AccountManager;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -18,6 +19,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -29,6 +32,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * The trip planner, full screen. The web app at the root of the repository is bundled in the APK's assets and served
@@ -37,17 +42,22 @@ import java.util.Map;
  *
  * <p>Requests to Wise are made here rather than by the page: Wise doesn't answer web pages (CORS), but it answers
  * the app, so the planner gets Wise's live mid-market rate the way Worldly does.
+ *
+ * <p>The trips are backed up to the user's own Google Drive from here too, on a schedule (DriveBackup, BackupJob).
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String HOME = "https://" + HOST + "/index.html";
     private static final String UA = "Mozilla/5.0 (Linux; Android) TripPlanner";
-    private static final int PICK_FILE = 1;
-    private static final int SAVE_FILE = 2;
+    private static final int PICK_FILE = 1, SAVE_FILE = 2, PICK_ACCOUNT = 3, GOOGLE_ASKS = 4;
 
     private WebView web;
     private ValueCallback<Uri[]> picking;
     private String saving;
+    /** What to do again once Google's own screen (an account's consent) comes back: connect, restore or now. */
+    private String waiting;
+    private String waitingAccount;
+    private final ExecutorService work = Executors.newSingleThreadExecutor();
 
     @Override
     protected void onCreate(Bundle state) {
@@ -68,6 +78,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
         web.loadUrl(HOME);
+        DriveBackup.onChange = () -> runOnUiThread(this::tellPage);
     }
 
     @Override
@@ -82,10 +93,13 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        tellPage(); // a scheduled backup may have run meanwhile
     }
 
     @Override
     protected void onDestroy() {
+        DriveBackup.onChange = null;
+        work.shutdown();
         web.destroy();
         super.onDestroy();
     }
@@ -116,8 +130,80 @@ public class MainActivity extends Activity {
             } catch (IOException e) {
                 Toast.makeText(this, R.string.save_failed, Toast.LENGTH_LONG).show();
             }
+        } else if (request == PICK_ACCOUNT) {
+            String name = result == RESULT_OK && data != null ? data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME) : null;
+            if (name != null) drive("connect", name);
+        } else if (request == GOOGLE_ASKS) {
+            String what = waiting, account = waitingAccount;
+            waiting = null;
+            waitingAccount = null;
+            if (result == RESULT_OK && what != null) drive(what, account);
+            else if ("connect".equals(what)) toast(R.string.not_connected);
         }
     }
+    private void tellPage() {
+        if (web != null) web.evaluateJavascript("window.TripApp && TripApp.backupChanged()", null);
+    }
+
+    private void toast(int text) {
+        runOnUiThread(() -> Toast.makeText(this, text, Toast.LENGTH_LONG).show());
+    }
+
+    /**
+     * Connects Drive, restores from it or backs up now, away from the screen's thread; when Google first wants the
+     * user's say (which account, and that the trip planner may keep its own files in it), shows its screen and carries on
+     * after it.
+     */
+    private void drive(String what, String account) {
+        DriveBackup.busy = true;
+        tellPage();
+        work.execute(() -> {
+            try {
+                DriveBackup.token(this, account); // Google's yes, asked for once
+                if ("connect".equals(what)) {
+                    DriveBackup.prefs(this).edit().putString("account", account).remove("error").putBoolean("setup", false).apply();
+                    DriveBackup.schedule(this);
+                    // a new phone: what's in Drive comes first, before anything replaces it
+                    String found = DriveBackup.download(this, account);
+                    DriveBackup.busy = false;
+                    if (found != null) offer(found);
+                    else DriveBackup.run(this, true);
+                } else if ("restore".equals(what)) {
+                    String found = DriveBackup.download(this, account);
+                    if (found != null) offer(found);
+                    else toast(R.string.no_backup_found);
+                } else {
+                    DriveBackup.run(this, true);
+                }
+            } catch (DriveBackup.NeedsUser e) {
+                runOnUiThread(() -> {
+                    waiting = what;
+                    waitingAccount = account;
+                    try {
+                        startActivityForResult(e.intent, GOOGLE_ASKS);
+                    } catch (ActivityNotFoundException x) {
+                        toast(R.string.not_connected);
+                    }
+                });
+            } catch (DriveBackup.Failed e) {
+                DriveBackup.failed(this, e.getMessage(), e.setup);
+                if ("connect".equals(what) || "restore".equals(what)) toast(e.setup ? R.string.setup_needed : R.string.not_connected);
+            } catch (Exception e) {
+                DriveBackup.failed(this, getString(R.string.err_offline), false);
+                if (!"now".equals(what)) toast(R.string.not_connected);
+            } finally {
+                DriveBackup.busy = false;
+                DriveBackup.changed();
+            }
+        });
+    }
+
+    /** A backup from Drive: the page asks before it replaces what is on the phone. */
+    private void offer(String text) {
+        String quoted = JSONObject.quote(text);
+        runOnUiThread(() -> web.evaluateJavascript("window.TripApp && TripApp.restoreFrom(" + quoted + ")", null));
+    }
+
 
     /** What the page can ask of the app: window.TripAndroid. */
     private class Bridge {
@@ -161,7 +247,75 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        /** Every save: the trips, for the Drive backups and Android's own backup. */
+        @JavascriptInterface
+        public void snapshot(String json) {
+            try {
+                DriveBackup.keep(MainActivity.this, json);
+            } catch (IOException e) {
+                // the browser storage still has them; the next save tries again
+            }
+        }
+
+        /** The trips Android's own backup brought back to a new phone (or after a reinstall), or "". */
+        @JavascriptInterface
+        public String restored() {
+            String s = DriveBackup.kept(MainActivity.this);
+            return s == null ? "" : s;
+        }
+
+        @JavascriptInterface
+        public String backupState() {
+            return DriveBackup.state(MainActivity.this);
+        }
+
+        /** Connect Google Drive: the system's account picker, then Google's consent, then a first backup. */
+        @JavascriptInterface
+        public void backupConnect() {
+            runOnUiThread(() -> {
+                Intent pick = AccountManager.newChooseAccountIntent(null, null, new String[] {"com.google"},
+                        null, null, null, null);
+                try {
+                    startActivityForResult(pick, PICK_ACCOUNT);
+                } catch (ActivityNotFoundException e) {
+                    toast(R.string.not_connected);
+                }
+            });
+        }
+
+        /** How often ("off", "daily", "weekly", "monthly") and on which networks. */
+        @JavascriptInterface
+        public void backupSet(String frequency, boolean wifiOnly) {
+            String f = frequency == null ? "daily" : frequency.toLowerCase(Locale.ROOT);
+            if (!f.matches("off|daily|weekly|monthly")) f = "daily";
+            DriveBackup.prefs(MainActivity.this).edit().putString("frequency", f).putBoolean("wifiOnly", wifiOnly).apply();
+            DriveBackup.schedule(MainActivity.this);
+            DriveBackup.changed();
+        }
+
+        @JavascriptInterface
+        public void backupNow() {
+            String account = DriveBackup.account(MainActivity.this);
+            if (account != null && !DriveBackup.busy) runOnUiThread(() -> drive("now", account));
+        }
+
+        @JavascriptInterface
+        public void backupRestore() {
+            String account = DriveBackup.account(MainActivity.this);
+            if (account != null && !DriveBackup.busy) runOnUiThread(() -> drive("restore", account));
+        }
+
+        /** Stops the backups and forgets the account here; what is already in Drive stays there. */
+        @JavascriptInterface
+        public void backupDisconnect() {
+            DriveBackup.prefs(MainActivity.this).edit().remove("account").remove("error").putBoolean("setup", false)
+                    .putLong("last", 0).putLong("lastSize", 0).apply();
+            DriveBackup.schedule(MainActivity.this);
+            DriveBackup.changed();
+        }
     }
+
 
     private class Chrome extends WebChromeClient {
         /** Import: the page's file input opens the system's file picker. */

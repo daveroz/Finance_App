@@ -4,4 +4,15 @@
     <string name="saved">Trips saved</string>
     <string name="save_failed">Couldn\'t save the file</string>
     <string name="no_saver">No app here can save files</string>
+    <string name="not_connected">Google Drive isn\'t connected</string>
+    <string name="setup_needed">Google doesn\'t know this app yet: see Trips</string>
+    <string name="no_backup_found">There\'s no trip planner backup in this Google Drive yet</string>
+    <!-- why the last backup failed: the page shows "Last try failed: …" -->
+    <string name="err_offline">no connection to Google Drive</string>
+    <string name="err_reconnect">Google asks you to connect again</string>
+    <string name="err_setup">Google doesn\'t know this app yet</string>
+    <string name="err_api_off">the Drive API is off in Google Cloud</string>
+    <string name="err_nothing">nothing to back up yet</string>
+    <string name="err_drive">Drive answered %1$s</string>
+    <string name="err_google">Google said %1$s</string>
 </resources>

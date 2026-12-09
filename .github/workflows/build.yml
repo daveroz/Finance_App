@@ -76,6 +76,7 @@ jobs:
       - name: Name the APK
         run: cp android/app/build/outputs/apk/release/app-release.apk TripPlanner.apk
 
+      # the SHA-1 is what Google Cloud asks for to let the app into Google Drive (README.md, "Google Drive backups")
       - name: Show version and signing key
         run: |
           version="1.0.$GITHUB_RUN_NUMBER"
@@ -84,7 +85,7 @@ jobs:
           {
             echo "### Trip planner $version"
             echo '```'
-            "$apksigner" verify --print-certs TripPlanner.apk | grep 'SHA-256'
+            "$apksigner" verify --print-certs TripPlanner.apk | grep -E 'SHA-1|SHA-256'
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 

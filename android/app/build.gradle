@@ -63,3 +63,8 @@ android {
         }
     }
 }
+
+dependencies {
+    // Google sign-in for the Drive backups: the account picker's account, and a token for Drive's own files
+    implementation 'com.google.android.gms:play-services-auth:21.2.0'
+}

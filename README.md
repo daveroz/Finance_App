@@ -70,7 +70,42 @@ the `latest` release. Keep your own copy of the keystore and its password: GitHu
 without the key no future build can update the app on your phone. Never commit the keystore; this repository is
 public, and `.gitignore` keeps `*.keystore` out.
 
-Each run's summary prints the APK's signing certificate (SHA-256), so you can check that it's your key.
+Each run's summary prints the APK's signing certificate (SHA-1 and SHA-256), so you can check that it's your key.
+
+### Google Drive backups
+
+Like a chat app's backups: connect a Google account once, on the Trips page, and the app keeps a copy of every trip
+in your own Google Drive, in a folder called **Trip planner**, as often as you choose (daily, weekly or monthly, on
+Wi-Fi only or any network). Each backup replaces the one before, so Drive holds one file, `Trip planner backup.json`,
+the same file Export makes. **Back up now** sends one straight away and **Restore** brings the Drive copy back.
+
+- Android picks the moment: a backup waits for a network (Wi-Fi if you asked for it) and a battery that isn't low, and
+  the schedule survives a restart.
+- A fresh install that has only the sample trip never uploads on its own, so it can't overwrite a good backup. On a
+  new phone, connecting the same account finds the backup and asks before it replaces anything.
+- The app only ever sees the files it made itself (Google's `drive.file` permission), not the rest of your Drive.
+- Android's own phone backup also keeps the last saved copy of your trips, as a second net.
+
+Google lets an app into Drive only once the app's package and signing key are registered with a Google Cloud
+project. That's a one-time setup, and the same project can serve Monthwise too:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project (or open the one you use).
+2. **APIs & Services → Library**: enable the **Google Drive API**.
+3. **Google Auth Platform** (OAuth consent screen): choose *External*, fill in the app name and your email, add the
+   scope `https://www.googleapis.com/auth/drive.file`, then **Publish app** so it's in production. In testing mode
+   Google signs you out of the app every seven days. With only `drive.file` Google doesn't need to review it; you'll
+   see an "unverified app" notice the first time, which you can go past.
+4. **Clients → Create client → Android**: package name `app.tripplanner` and the SHA-1 of the signing key. For this
+   repository's key that's:
+
+   ```
+   91:9B:91:9C:A5:92:C2:3E:43:61:96:1D:FE:1B:06:EE:3E:AA:04:28
+   ```
+
+   Every build's summary prints it, and so does the app itself under the Drive card until the setup is done.
+
+No client ID or key goes into the app: Google recognises it by the package and the certificate. Until the setup is
+done, connecting says so and shows the two values to register.
 
 ## What it does
 
@@ -97,7 +132,8 @@ Each run's summary prints the APK's signing certificate (SHA-256), so you can ch
 - **Stays:** Airbnb, Booking.com or Hotel, each with its own cleaning fee, guest service fee and taxes (below). Add an
   optional city tax per person per night.
 - **Trips:** save as many as you like, duplicate one to compare versions, and export or import a JSON backup. Trips
-  are kept in this browser (localStorage).
+  are kept on the device (localStorage); the Android app can also back them up to your Google Drive on a schedule
+  (below).
 - **Summary:** the total for the whole trip, a person or a day, over one bar of the trip's costs, one part a
   category. The chosen category is lit in its own colour and the rest dim to grey; tap a category in the list below
   to choose another. The list is the table view, with each category's amount and share. Each saved trip shows a small
@@ -216,7 +252,8 @@ js/motion.js           the motion: start-up, page changes, switches, round butto
 js/app.js              rendering and interaction
 vendor/nova/icons/     line icons from Nova (github.com/daveroz/Nova_Visuals), vendored as they are
 js/icons-extra.js      extra glyphs drawn in Nova's icon style
-android/               the Android app: a full-screen web view over the bundled planner (MainActivity.java)
+android/               the Android app: a full-screen web view over the bundled planner (MainActivity.java),
+                       and the Google Drive backups (DriveBackup.java, BackupJob.java)
 .github/workflows/     builds, signs and publishes the APK
 tests/model.test.js    workbook parity and calculation tests
 tests/i18n.test.js     every phrase in the app has its Spanish, with the same blanks

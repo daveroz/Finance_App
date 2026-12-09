@@ -477,12 +477,50 @@
       <div class="head"><div class="head-text"><span class="kicker">${T('Trip planner')}</span><h1 class="title">${T('Trips')}</h1><p class="sub">${T('{trips} saved on this device', { trips: plural(S.trips.length, 'trip') })}</p></div></div>
       <div class="trip-list">${tiles}</div>
       <p class="hint">${T('Tap a trip to plan it. Each one keeps its own people, days, currency and costs; totals here are in {home}.', { home: esc(h) })}</p>
+      ${driveCard()}
       <h2 class="section sec-title">${T('Backup')}</h2>
       <div class="card list" style="margin-top:10px">
         <button class="row" data-act="export">${icon('download', { cls: 'lead' })}<div class="words"><div class="name">${T('Export trips')}</div><div class="detail">${T('A file with every trip, to keep or open on another device')}</div></div>${icon('chevron', { cls: 'chev' })}</button>
         <button class="row" data-act="import">${icon('upload', { cls: 'lead' })}<div class="words"><div class="name">${T('Import trips')}</div><div class="detail">${T('Adds the trips in a backup file to these')}</div></div>${icon('chevron', { cls: 'chev' })}</button>
       </div>
       <p class="hint">${T("Trips live in this browser and are saved as you plan. Clearing the browser's data clears them too, so export now and then.")}</p>`;
+  }
+
+  /** Backups to Google Drive, in the Android app: connected or not, how often, the last one; null in a browser. */
+  function backupState() {
+    try { return window.TripAndroid && window.TripAndroid.backupState ? JSON.parse(window.TripAndroid.backupState()) : null; } catch (e) { return null; }
+  }
+  const FREQ = [['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']];
+  const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+  function driveCard() {
+    const st = backupState();
+    if (!st) return '';
+    const detail = st.busy ? T('Working…')
+      : !st.connected ? T('Not connected. Connect it once, then backups run on their own.')
+        : st.lastError ? T('Last try failed: {e}', { e: esc(st.lastError) })
+          : st.last ? T('Last backup {when} · {size}', { when: ago(st.last), size: kb(st.lastSize || 0) }) : T('No backup yet');
+    const controls = st.connected
+      ? `${seg(FREQ.map(([v, l]) => ({ val: v, label: T(l) })), st.frequency, 'data-act="backup-freq"')}
+        ${seg([{ val: 'wifi', label: T('Wi-Fi only') }, { val: 'any', label: T('Any network') }], st.wifiOnly ? 'wifi' : 'any', 'data-act="backup-net"')}
+        <div class="actions"><button class="btn" data-act="backup-now"${st.busy ? ' disabled' : ''}>${icon('upload')}${T('Back up now')}</button><button class="btn" data-act="backup-restore"${st.busy ? ' disabled' : ''}>${icon('download')}${T('Restore')}</button></div>
+        <div class="actions"><button class="btn" data-act="backup-disconnect">${T('Disconnect')}</button></div>`
+      : `<div class="actions"><button class="btn lit" data-act="backup-connect"${st.busy ? ' disabled' : ''}>${T('Connect Google Drive')}</button></div>`;
+    const setup = st.setupNeeded ? `<div class="pad"><p class="dlg-text" style="margin:0 0 8px">${T("Google hasn't been told about this app yet, so it can't let it into Drive. It takes a one-time setup in Google Cloud (see the README); it asks for these two:")}</p>
+        <div class="code-line">${esc(st.package || '')}</div><div class="code-line">SHA-1 ${esc(st.sha1 || '')}</div></div>` : '';
+    return `<h2 class="section sec-title">${T('Google Drive backup')}</h2>
+      <div class="card" style="margin-top:10px">
+        <div class="status-row">${icon(st.connected ? 'check' : 'download', { cls: 'lead' })}<div class="words"><div class="name">${st.connected && st.account ? esc(st.account) : T('Google Drive')}</div><div class="detail${st.lastError ? ' warn' : ''}">${detail}</div></div></div>
+        <div class="pad">${controls}</div>${setup}
+      </div>
+      <p class="hint">${T('Like a chat app: a copy of every trip goes to your own Google Drive, in a Trip planner folder, as often as you choose. Android also keeps it in its own phone backup.')}</p>`;
+  }
+  function askRestore(text) {
+    try {
+      const info = S.peek(text);
+      openDialog({ type: 'restore', text, info });
+    } catch (err) {
+      openDialog({ type: 'message', title: T("Couldn't import"), sub: T('From Google Drive'), text: T("That file isn't a trip backup. Export one from the Trips page and try it again.") });
+    }
   }
 
   // ---------------------------------------------------------------- rates
@@ -780,6 +818,12 @@
       }
       case 'message':
         return { title: d.title, sub: d.sub || '', body: `<p class="dlg-text">${esc(d.text)}</p><div class="actions">${closeBtn(T('OK'))}</div>` };
+      case 'restore': {
+        const when = d.info.exported ? new Date(d.info.exported) : null;
+        return { title: T('Restore this backup?'), sub: T('From Google Drive'), body: `
+          <p class="dlg-text">${T('It replaces the trips on this phone with the backup\'s {trips}: {names}.', { trips: plural(d.info.trips, 'trip'), names: esc(d.info.names.join(', ')) })}${when && isFinite(when) ? ' ' + T('Made {when}.', { when: esc(when.toLocaleString(I.lang === 'es' ? 'es-CO' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })) }) : ''}</p>
+          <div class="actions"><button class="btn" data-act="close">${T('Cancel')}</button><button class="btn lit" data-act="restore-go">${T('Restore')}</button></div>` };
+      }
     }
     return null;
   }
@@ -1168,6 +1212,23 @@
       case 'import':
         $('#import-file').click();
         return;
+      case 'restore-go': {
+        const text = ui.dialog && ui.dialog.text;
+        ui.dialog = null;
+        if (!text) return;
+        S.restore(text);
+        render();
+        openDialog({ type: 'message', title: T('Restored'), text: T('Every trip from the backup is on this phone now.') });
+        R.refresh(home(), liveCurrencies(), false);
+        return;
+      }
+      // Google Drive backups, run by the Android app (TripAndroid); it calls TripApp.backupChanged() as things change
+      case 'backup-connect': window.TripAndroid.backupConnect(); render(); return;
+      case 'backup-disconnect': window.TripAndroid.backupDisconnect(); render(); return;
+      case 'backup-freq': { const st = backupState(); if (st) window.TripAndroid.backupSet(el.dataset.val, st.wifiOnly); S.saveNow(); render(); return; }
+      case 'backup-net': { const st = backupState(); if (st) window.TripAndroid.backupSet(st.frequency, el.dataset.val === 'wifi'); render(); return; }
+      case 'backup-now': S.saveNow(); window.TripAndroid.backupNow(); render(); return;
+      case 'backup-restore': window.TripAndroid.backupRestore(); render(); return;
       case 'refresh':
         R.refresh(home(), liveCurrencies(), true);
         renderPill();
@@ -1350,5 +1411,11 @@
     if (ui.tab !== 'plan') { act({ dataset: { act: 'tab', tab: 'plan' } }); return true; }
     return false;
   }
-  window.TripApp = { render, ui, back };
+  window.TripApp = {
+    render, ui, back,
+    /** The Android app's Drive backup changed state (connected, backed up, failed). */
+    backupChanged() { render(); },
+    /** A backup fetched from Google Drive, to ask about before it replaces the trips here. */
+    restoreFrom(text) { askRestore(text); },
+  };
 })();

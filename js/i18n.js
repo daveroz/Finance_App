@@ -256,6 +256,22 @@
     "Couldn't import": 'No se pudo importar',
     "That file isn't a trip backup. Export one from the Trips page and try it again.":
       'Ese archivo no es una copia de seguridad de viajes. Exporta una desde la página Viajes e inténtalo de nuevo.',
+
+    // Google Drive backups (the Android app)
+    'Google Drive backup': 'Copia en Google Drive', 'Google Drive': 'Google Drive', 'Working…': 'Trabajando…',
+    'Not connected. Connect it once, then backups run on their own.': 'Sin conectar. Conéctalo una vez y las copias se hacen solas.',
+    'Last try failed: {e}': 'Falló el último intento: {e}', 'Last backup {when} · {size}': 'Última copia {when} · {size}',
+    'No backup yet': 'Aún no hay copias', 'Off': 'Nunca', 'Daily': 'Diaria', 'Weekly': 'Semanal', 'Monthly': 'Mensual',
+    'Wi-Fi only': 'Solo Wi-Fi', 'Any network': 'Cualquier red', 'Back up now': 'Copiar ahora', 'Restore': 'Restaurar',
+    'Disconnect': 'Desconectar', 'Connect Google Drive': 'Conectar Google Drive',
+    "Google hasn't been told about this app yet, so it can't let it into Drive. It takes a one-time setup in Google Cloud (see the README); it asks for these two:":
+      'Google aún no conoce esta app, así que no la deja entrar a Drive. Hace falta configurarla una vez en Google Cloud (ver el README); pide estos dos datos:',
+    'Like a chat app: a copy of every trip goes to your own Google Drive, in a Trip planner folder, as often as you choose. Android also keeps it in its own phone backup.':
+      'Como en una app de chat: una copia de cada viaje va a tu propio Google Drive, en una carpeta Trip planner, tan seguido como elijas. Android también la guarda en la copia del teléfono.',
+    'From Google Drive': 'Desde Google Drive', 'Restore this backup?': '¿Restaurar esta copia?', 'Cancel': 'Cancelar',
+    "It replaces the trips on this phone with the backup's {trips}: {names}.": 'Reemplaza los viajes de este teléfono por los {trips} de la copia: {names}.',
+    'Made {when}.': 'Hecha el {when}.', 'Restored': 'Restaurado',
+    'Every trip from the backup is on this phone now.': 'Todos los viajes de la copia ya están en este teléfono.',
   };
 
   /** Count words: [English one, English many, Spanish one, Spanish many]. */

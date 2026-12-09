@@ -4,4 +4,14 @@
     <string name="saved">Viajes guardados</string>
     <string name="save_failed">No se pudo guardar el archivo</string>
     <string name="no_saver">Ninguna app de este teléfono puede guardar archivos</string>
+    <string name="not_connected">Google Drive no está conectado</string>
+    <string name="setup_needed">Google aún no conoce esta app: mira Viajes</string>
+    <string name="no_backup_found">Aún no hay una copia del planeador de viajes en este Google Drive</string>
+    <string name="err_offline">sin conexión con Google Drive</string>
+    <string name="err_reconnect">Google pide conectar de nuevo</string>
+    <string name="err_setup">Google aún no conoce esta app</string>
+    <string name="err_api_off">la API de Drive está apagada en Google Cloud</string>
+    <string name="err_nothing">aún no hay nada que copiar</string>
+    <string name="err_drive">Drive respondió %1$s</string>
+    <string name="err_google">Google dijo %1$s</string>
 </resources>
