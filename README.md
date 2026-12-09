@@ -39,10 +39,9 @@ Each run's APK is also attached to the run in the Actions tab.
 
 ### Icon
 
-The icon is drawn the same way as Worldly's, by `tools/make_icon.py` (adapted from Worldly's own generator): a
-crystal ball on deep space, with an icy glint at its top left and a warm one at its bottom right. Where Worldly's ball
-holds a widget, this one holds a suitcase cut in clear glass, with its luggage tag turned and lit in Nova's ice light.
-The script writes the adaptive icon's layers, the legacy icons, the themed (monochrome) icon and the web app's icons:
+The icon is drawn in the app's own style by `tools/make_icon.py`: on black, an upright travel case in one light grey
+line (its pull handle up, two square wheels), the display's clay line across it, as under the plan's total, and the
+light's bright point at the top of its handle, as when the display starts up. Square ends, one colour. The script writes the adaptive icon's layers, the legacy icons, the themed (monochrome) icon and the web app's icons:
 
 ```sh
 python3 tools/make_icon.py android/app/src/main/res assets preview.png   # needs numpy and Pillow

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The planner's icon, drawn like Worldly's (tools/make_icon.py): a crystal ball on deep space with a suitcase in it,
-     cut in clear glass, its luggage tag turned and lit in the ice light; an icy glint at its top left and a warm one at
-     its bottom right. The monochrome layer is for themed icons (Android 13 and up). -->
+<!-- The planner's icon (tools/make_icon.py): on black, a travel case in one light grey line, the display's clay
+     line across it and the light's bright point at the top of its handle. The monochrome layer is for themed icons
+     (Android 13 and up). -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@mipmap/ic_launcher_background" />
     <foreground android:drawable="@mipmap/ic_launcher_foreground" />
