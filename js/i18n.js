@@ -120,7 +120,9 @@
     'Delete {name}': 'Eliminar {name}', '{trips} saved on this device': '{trips} guardados en este dispositivo',
     'Tap a trip to plan it. Each one keeps its own people, days, currency and costs; totals here are in {home}.':
       'Toca un viaje para planearlo. Cada uno guarda sus propias personas, días, moneda y gastos; aquí los totales están en {home}.',
-    'Saved trips': 'Viajes guardados', 'Backup file': 'Archivo de copia', 'Save a backup': 'Guardar una copia',
+    'Saved trips': 'Viajes guardados',
+    'Backing up…': 'Copiando…', 'Backed up': 'Copia hecha', 'Set up Google Drive backup': 'Configurar la copia en Google Drive',
+    "Couldn't back up": 'No se pudo hacer la copia', 'Backup settings': 'Ajustes de copia', 'Backup file': 'Archivo de copia', 'Save a backup': 'Guardar una copia',
     'Restore from a file': 'Restaurar un archivo',
     'Backups to Google Drive run in the Android app. Here, keep a backup file instead.':
       'Las copias en Google Drive funcionan en la app de Android. Aquí, guarda un archivo de copia.',

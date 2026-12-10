@@ -217,7 +217,7 @@
           <h1 class="title">${esc(t.name)}</h1>
           <span class="sub">${plural(t.days, 'day')} · ${plural(r.nights, 'night')} · ${plural(t.people, 'person')}</span>
         </button>
-        ${roundBtn('data-act="new-trip"', 'plus', T('New trip'))}
+        <div class="head-acts">${backupBtn()}${roundBtn('data-act="new-trip"', 'plus', T('New trip'))}</div>
       </div>
       ${tripBar()}
       ${renderHero(t)}
@@ -426,6 +426,7 @@
           <span class="kicker">${esc(t.name)} · ${plural(t.days, 'day')} · ${plural(t.people, 'person')}</span>
           <h1 class="title">${T('Summary')}</h1>
         </div>
+        ${side ? '' : backupBtn()}
       </div>
       ${side ? '' : tripBar()}
       <section class="card sum-card" aria-label="${T('Trip total')}">
@@ -476,7 +477,7 @@
       </div>`;
     }).join('');
     return `
-      <div class="head"><div class="head-text"><span class="kicker">${T('Trip planner')}</span><h1 class="title">${T('Trips')}</h1><p class="sub">${T('{trips} saved on this device', { trips: plural(S.trips.length, 'trip') })}</p></div></div>
+      <div class="head"><div class="head-text"><span class="kicker">${T('Trip planner')}</span><h1 class="title">${T('Trips')}</h1><p class="sub">${T('{trips} saved on this device', { trips: plural(S.trips.length, 'trip') })}</p></div>${backupBtn()}</div>
       ${backups()}
       <div class="sec-head"><h2 class="section">${T('Saved trips')}</h2></div>
       <div class="trip-list">${tiles}</div>
@@ -486,6 +487,37 @@
   /** Backups to Google Drive, in the Android app: connected or not, how often, the last one; null in a browser. */
   function backupState() {
     try { return window.TripAndroid && window.TripAndroid.backupState ? JSON.parse(window.TripAndroid.backupState()) : null; } catch (e) { return null; }
+  }
+  /**
+   * Back up now, at the head of every page, where the plan's + is. In the Android app it sends a backup to Google
+   * Drive at once, once Drive is connected (until then it opens the backup settings, on the Trips page); in a browser it
+   * saves a backup file. While it runs the button rests; when it lands, a tick for a moment; if it fails, it says why.
+   */
+  function backupBtn() {
+    const st = backupState(), q = ui.quick;
+    const btn = (cls, ic, label, off) => `<button class="btn round head-backup${cls}" data-act="quick-backup" data-key="head-backup" aria-label="${label}"${off ? ' disabled aria-busy="true"' : ''}>${icon(ic)}</button>`;
+    if (!st) return btn('', 'upload', T('Save a backup'));
+    if (!st.connected) return btn('', 'upload', T('Set up Google Drive backup'));
+    if (q && q.done) return btn(' done', 'check', T('Backed up'));
+    const busy = !!(st.busy || q);
+    return btn('', 'upload', busy ? T('Backing up…') : T('Back up now'), busy);
+  }
+  /** Follows a backup started from a page's head, as the Android app reports it: landed, failed (it says why) or let go. */
+  function followQuick() {
+    const q = ui.quick, st = backupState();
+    if (!q || q.done) return;
+    if (!st) { ui.quick = null; return; }
+    if (st.busy) { q.seen = true; return; }
+    const landed = !!(st.last && st.last >= q.since && !st.lastError);
+    if (!landed && !q.seen && Date.now() - q.since < 6000) return; // asked, not started yet
+    clearTimeout(q.timer);
+    if (landed) {
+      q.done = true;
+      q.timer = setTimeout(() => { if (ui.quick === q) { ui.quick = null; render(); } }, 2400);
+    } else {
+      ui.quick = null;
+      if (st.lastError) openDialog({ type: 'backup-failed', text: st.lastError });
+    }
   }
   const FREQ = [['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']];
   const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
@@ -541,7 +573,7 @@
     else srcDetail = T('Daily rates from {source}{date} · checked {when}', { source: st.source === 'er-api' ? 'open.er-api.com' : 'currency-api', date: st.date ? ', ' + esc(st.date) : '', when: ago(st.at) });
     const errText = (e) => String(e).replace('Daily rates', T('Daily rates')).replace('no answer', T('no answer'));
     return `
-      <div class="head"><div class="head-text"><span class="kicker">${T('Trip planner')}</span><h1 class="title">${T('Rates')}</h1><p class="sub">${T("From the same sources as Worldly's converter")}</p></div></div>
+      <div class="head"><div class="head-text"><span class="kicker">${T('Trip planner')}</span><h1 class="title">${T('Rates')}</h1><p class="sub">${T("From the same sources as Worldly's converter")}</p></div>${backupBtn()}</div>
       <h2 class="section sec-title" style="padding-top:8px">${T('Home currency')}</h2>
       <div class="card list" style="margin-top:10px">
         <button class="row" data-act="open" data-dlg="currency" data-for="home">${flag(h)}<div class="words"><div class="name">${esc(curName(h, c.name))}</div><div class="detail">${esc(h)}</div></div>${icon('chevron', { cls: 'chev' })}</button>
@@ -824,6 +856,8 @@
           ${compare}
           <div class="actions">${closeBtn()}</div>` };
       }
+      case 'backup-failed':
+        return { title: T("Couldn't back up"), sub: T('Google Drive'), body: `<p class="dlg-text">${esc(d.text)}</p><div class="actions"><button class="btn" data-act="quick-settings">${T('Backup settings')}</button>${closeBtn(T('OK'))}</div>` };
       case 'message':
         return { title: d.title, sub: d.sub || '', body: `<p class="dlg-text">${esc(d.text)}</p><div class="actions">${closeBtn(T('OK'))}</div>` };
       case 'restore': {
@@ -1236,6 +1270,20 @@
       case 'backup-freq': { const st = backupState(); if (st) window.TripAndroid.backupSet(el.dataset.val, st.wifiOnly); S.saveNow(); render(); return; }
       case 'backup-net': { const st = backupState(); if (st) window.TripAndroid.backupSet(st.frequency, el.dataset.val === 'wifi'); render(); return; }
       case 'backup-now': S.saveNow(); window.TripAndroid.backupNow(); render(); return;
+      // Back up now, from a page's head (backupBtn): Drive in the Android app, its settings until it is connected, a
+      // backup file in a browser
+      case 'quick-backup': {
+        const st = backupState(), as = (data) => act({ dataset: data, contains: (n) => el.contains(n) }, e);
+        if (!st) return as({ act: 'export' });
+        if (!st.connected) { ui.scroll.trips = 0; return as({ act: 'tab', tab: 'trips' }); }
+        if (st.busy || ui.quick) return;
+        S.saveNow(); window.TripAndroid.backupNow();
+        const q = ui.quick = { since: Date.now() };
+        q.timer = setTimeout(() => { followQuick(); render(); }, 6500);
+        render();
+        return;
+      }
+      case 'quick-settings': closeDialog(); ui.scroll.trips = 0; return act({ dataset: { act: 'tab', tab: 'trips' }, contains: (n) => el.contains(n) }, e);
       case 'backup-restore': window.TripAndroid.backupRestore(); render(); return;
       case 'refresh':
         R.refresh(home(), liveCurrencies(), true);
@@ -1422,7 +1470,7 @@
   window.TripApp = {
     render, ui, back,
     /** The Android app's Drive backup changed state (connected, backed up, failed). */
-    backupChanged() { render(); },
+    backupChanged() { followQuick(); render(); },
     /** A backup fetched from Google Drive, to ask about before it replaces the trips here. */
     restoreFrom(text) { askRestore(text); },
   };

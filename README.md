@@ -79,6 +79,9 @@ Like a chat app's backups: connect a Google account once, on the Trips page, and
 in your own Google Drive, in a folder called **Trip planner**, as often as you choose (daily, weekly or monthly, on
 Wi-Fi only or any network). Each backup replaces the one before, so Drive holds one file, `Trip planner backup.json`,
 the same file Export makes. **Back up now** sends one straight away and **Restore** brings the Drive copy back.
+Every page also has a round back-up button at the top right (on the plan, beside the +): it backs up to Drive at once,
+shows a tick when the copy has landed, and says why if it failed. Until Drive is connected it opens the Trips page; in a
+browser it saves a backup file.
 
 - Android picks the moment: a backup waits for a network (Wi-Fi if you asked for it) and a battery that isn't low, and
   the schedule survives a restart.
