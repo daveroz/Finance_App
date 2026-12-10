@@ -76,6 +76,8 @@
     cash: '<path d="M2.5 6.5h19v11h-19z"/><circle cx="12" cy="12" r="2.6"/>',
     download: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>',
     upload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 19.5h14"/>',
+    share: '<path d="M12 15V3.5M8 7.5l4-4 4 4"/><path d="M6.5 11h-2v9.5h15V11h-2"/>',
+    lock: '<path d="M5 10.5h14v10H5z"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><path d="M12 14.5v2.5"/>',
     refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v4.5H15"/>',
     wave: '<path d="M3 16l5-6 4 3.5L17 7l4 4.5"/>',
     person: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20.5c0-4 3-7 7-7s7 3 7 7"/>',
@@ -475,15 +477,10 @@
     }).join('');
     return `
       <div class="head"><div class="head-text"><span class="kicker">${T('Trip planner')}</span><h1 class="title">${T('Trips')}</h1><p class="sub">${T('{trips} saved on this device', { trips: plural(S.trips.length, 'trip') })}</p></div></div>
+      ${backups()}
+      <div class="sec-head"><h2 class="section">${T('Saved trips')}</h2></div>
       <div class="trip-list">${tiles}</div>
-      <p class="hint">${T('Tap a trip to plan it. Each one keeps its own people, days, currency and costs; totals here are in {home}.', { home: esc(h) })}</p>
-      ${driveCard()}
-      <h2 class="section sec-title">${T('Backup')}</h2>
-      <div class="card list" style="margin-top:10px">
-        <button class="row" data-act="export">${icon('download', { cls: 'lead' })}<div class="words"><div class="name">${T('Export trips')}</div><div class="detail">${T('A file with every trip, to keep or open on another device')}</div></div>${icon('chevron', { cls: 'chev' })}</button>
-        <button class="row" data-act="import">${icon('upload', { cls: 'lead' })}<div class="words"><div class="name">${T('Import trips')}</div><div class="detail">${T('Adds the trips in a backup file to these')}</div></div>${icon('chevron', { cls: 'chev' })}</button>
-      </div>
-      <p class="hint">${T("Trips live in this browser and are saved as you plan. Clearing the browser's data clears them too, so export now and then.")}</p>`;
+      <p class="hint">${T('Tap a trip to plan it. Each one keeps its own people, days, currency and costs; totals here are in {home}.', { home: esc(h) })}</p>`;
   }
 
   /** Backups to Google Drive, in the Android app: connected or not, how often, the last one; null in a browser. */
@@ -492,9 +489,24 @@
   }
   const FREQ = [['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']];
   const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
-  function driveCard() {
+  /** The top of the Trips page, as Monthwise's Settings: the Google Drive backup, then a backup file. */
+  function backups() {
     const st = backupState();
-    if (!st) return '';
+    let drive;
+    if (!st) {
+      drive = `<div class="status-row">${icon('lock', { cls: 'lead' })}<div class="words"><div class="name">${T('Google Drive')}</div><div class="detail">${T('Backups to Google Drive run in the Android app. Here, keep a backup file instead.')}</div></div></div>`;
+    } else {
+      drive = driveCard(st);
+    }
+    return `<div class="sec-head" style="padding-top:8px"><h2 class="section">${T('Google Drive backup')}</h2></div>
+      <div class="card">${drive}</div>
+      <p class="hint">${T('Like a chat app: a copy of every trip goes to your own Google Drive, in a Trip planner folder, as often as you choose. Android also keeps it in its own phone backup.')}</p>
+      <div class="sec-head"><h2 class="section">${T('Backup file')}</h2></div>
+      <div class="card"><div class="pad" style="padding-top:16px"><div class="actions" style="margin-top:0"><button class="btn" data-act="export">${icon('share')}${T('Save a backup')}</button><button class="btn" data-act="import">${icon('download')}${T('Restore from a file')}</button></div></div></div>
+      <p class="hint">${T('A backup file holds every trip, with its people, days, currency and costs. Restoring one adds its trips to the ones on this phone.')}</p>`;
+  }
+  /** The Drive card's insides, in the Android app: connected or not, how often, the last one. */
+  function driveCard(st) {
     const detail = st.busy ? T('Working…')
       : !st.connected ? (st.lastError ? T("Couldn't connect: {e}", { e: esc(st.lastError) }) : T('Not connected. Connect it once, then backups run on their own.'))
         : st.lastError ? T('Last try failed: {e}', { e: esc(st.lastError) })
@@ -507,19 +519,15 @@
       : `<div class="actions"><button class="btn lit" data-act="backup-connect"${st.busy ? ' disabled' : ''}>${T('Connect Google Drive')}</button></div>`;
     const setup = st.setupNeeded ? `<div class="pad"><p class="dlg-text" style="margin:0 0 8px">${T("Google lets the app into Drive only once it's registered in Google Cloud, a one-time setup (see the README). Register it with these two, exactly:")}</p>
         <div class="code-line">${esc(st.package || '')}</div><div class="code-line">SHA-1 ${esc(st.sha1 || '')}</div></div>` : '';
-    return `<h2 class="section sec-title">${T('Google Drive backup')}</h2>
-      <div class="card" style="margin-top:10px">
-        <div class="status-row">${icon(st.connected ? 'check' : 'download', { cls: 'lead' })}<div class="words"><div class="name">${st.connected && st.account ? esc(st.account) : T('Google Drive')}</div><div class="detail${st.lastError ? ' warn' : ''}">${detail}</div></div></div>
-        <div class="pad">${controls}</div>${setup}
-      </div>
-      <p class="hint">${T('Like a chat app: a copy of every trip goes to your own Google Drive, in a Trip planner folder, as often as you choose. Android also keeps it in its own phone backup.')}</p>`;
+    return `<div class="status-row">${icon(st.connected ? 'check' : 'download', { cls: 'lead' })}<div class="words"><div class="name">${st.connected && st.account ? esc(st.account) : T('Google Drive')}</div><div class="detail${st.lastError ? ' warn' : ''}">${detail}</div></div></div>
+        <div class="pad">${controls}</div>${setup}`;
   }
   function askRestore(text) {
     try {
       const info = S.peek(text);
       openDialog({ type: 'restore', text, info });
     } catch (err) {
-      openDialog({ type: 'message', title: T("Couldn't import"), sub: T('From Google Drive'), text: T("That file isn't a trip backup. Export one from the Trips page and try it again.") });
+      openDialog({ type: 'message', title: T("Couldn't import"), sub: T('From Google Drive'), text: T("That file isn't a trip backup. Save one on the Trips page and try it again.") });
     }
   }
 
@@ -1378,7 +1386,7 @@
       openDialog({ type: 'message', title: T('Imported'), sub: file.name, text: T('{trips} added to this device.', { trips: plural(n, 'trip') }) });
       R.refresh(home(), liveCurrencies(), false);
     } catch (err) {
-      openDialog({ type: 'message', title: T("Couldn't import"), sub: file.name, text: T("That file isn't a trip backup. Export one from the Trips page and try it again.") });
+      openDialog({ type: 'message', title: T("Couldn't import"), sub: file.name, text: T("That file isn't a trip backup. Save one on the Trips page and try it again.") });
     }
   });
 

@@ -132,9 +132,9 @@ done, connecting says so and shows the two values to register.
   for one. Every estimate can be replaced with the price you actually see.
 - **Stays:** Airbnb, Booking.com or Hotel, each with its own cleaning fee, guest service fee and taxes (below). Add an
   optional city tax per person per night.
-- **Trips:** save as many as you like, duplicate one to compare versions, and export or import a JSON backup. Trips
-  are kept on the device (localStorage); the Android app can also back them up to your Google Drive on a schedule
-  (below).
+- **Trips:** the backups first, laid out as Monthwise's Settings: Google Drive (the Android app backs up on a
+  schedule, below), then a backup file to save or restore from. Under them, your saved trips: as many as you like,
+  duplicate one to compare versions. Trips are kept on the device (localStorage).
 - **Summary:** the total for the whole trip, a person or a day, over one bar of the trip's costs, one part a
   category. The chosen category is lit in its own colour and the rest dim to grey; tap a category in the list below
   to choose another. The list is the table view, with each category's amount and share. Each saved trip shows a small

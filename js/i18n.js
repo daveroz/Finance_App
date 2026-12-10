@@ -120,11 +120,12 @@
     'Delete {name}': 'Eliminar {name}', '{trips} saved on this device': '{trips} guardados en este dispositivo',
     'Tap a trip to plan it. Each one keeps its own people, days, currency and costs; totals here are in {home}.':
       'Toca un viaje para planearlo. Cada uno guarda sus propias personas, días, moneda y gastos; aquí los totales están en {home}.',
-    'Backup': 'Copia de seguridad', 'Export trips': 'Exportar viajes',
-    'A file with every trip, to keep or open on another device': 'Un archivo con todos los viajes, para guardarlo o abrirlo en otro dispositivo',
-    'Import trips': 'Importar viajes', 'Adds the trips in a backup file to these': 'Agrega a estos los viajes de una copia de seguridad',
-    "Trips live in this browser and are saved as you plan. Clearing the browser's data clears them too, so export now and then.":
-      'Los viajes viven en este navegador y se guardan mientras planeas. Si borras los datos del navegador también se borran, así que exporta de vez en cuando.',
+    'Saved trips': 'Viajes guardados', 'Backup file': 'Archivo de copia', 'Save a backup': 'Guardar una copia',
+    'Restore from a file': 'Restaurar un archivo',
+    'Backups to Google Drive run in the Android app. Here, keep a backup file instead.':
+      'Las copias en Google Drive funcionan en la app de Android. Aquí, guarda un archivo de copia.',
+    'A backup file holds every trip, with its people, days, currency and costs. Restoring one adds its trips to the ones on this phone.':
+      'Un archivo de copia tiene todos los viajes, con sus personas, días, moneda y costos. Al restaurarlo, sus viajes se suman a los de este teléfono.',
 
     // rates
     'Exchange rates': 'Tasas de cambio',
@@ -254,8 +255,8 @@
     'Second checked bag': 'Segunda maleta de bodega', 'Standard seat': 'Asiento estándar',
     'Refreshing': 'Actualizando', 'Refresh': 'Actualizar', 'Imported': 'Importado', '{trips} added to this device.': '{trips} agregados a este dispositivo.',
     "Couldn't import": 'No se pudo importar',
-    "That file isn't a trip backup. Export one from the Trips page and try it again.":
-      'Ese archivo no es una copia de seguridad de viajes. Exporta una desde la página Viajes e inténtalo de nuevo.',
+    "That file isn't a trip backup. Save one on the Trips page and try it again.":
+      'Ese archivo no es una copia de seguridad de viajes. Guarda una en la página Viajes e inténtalo de nuevo.',
 
     // Google Drive backups (the Android app)
     'Google Drive backup': 'Copia en Google Drive', 'Google Drive': 'Google Drive', 'Working…': 'Trabajando…',
