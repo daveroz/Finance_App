@@ -219,16 +219,16 @@ you will normally see. The Android app gets Wise's live rate.
 
 Black and steps of grey for every surface, square edges, round icon buttons and bold capitals for titles. Colour
 appears only where it means something, from one palette: the accent (clay, `#C18B68`) on a chosen switch and on the
-open trip's name, and one colour a category in each saved trip's small bar.
+open trip's name, and one colour a category on the plan's bar and each saved trip's small bar.
 
 - **The plan's total** reads left to right like a headline, with the other currency under it: tap "≈ 13,804 EUR" to
-  show every figure in that currency. Under it, a bar of where the money goes (the biggest sections in steps of grey,
-  the rest together as "Other") and a strip with a person's and a day's part. People, days and the trip's currency sit
-  together in one card below, the things that change the total.
+  show every figure in that currency. Under it, a bar of where the money goes (each section in its own colour, as on
+  the saved trips' small bars, named with its share in the key) and a strip with a person's and a day's part.
+  People, days and the trip's currency sit together in one card below, the things that change the total.
 - **Switches** step from black to grey, cell by cell; a lit frame slides to the choice. Tap a word or swipe across.
 - **Subtotals** show what they are made of: the biggest parts in steps of grey, the rest together as "Other".
-- **The categories' colours:** clay, slate, sage, sand, rust and taupe, one a category and fixed, on each saved
-  trip's small bar.
+- **The categories' colours:** clay, slate, sage, sand, rust and taupe, one a category and fixed, on the plan's bar
+  and each saved trip's small bar.
 
 The motion (`js/motion.js`) follows the car's lights. At start-up the total counts up while the bar of where the
 money goes lights up from the left, part after part; on the summary, what one more day and one more person would add

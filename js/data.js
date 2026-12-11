@@ -14,10 +14,10 @@
     { id: 'insurance', name: 'Travel insurance', icon: 'status', line: 'Medical and trip cover' },
   ];
 
-  /** The chart's colours, one a category, fixed (never by rank), from the user's palette: clay, slate, sage, sand,
-   *  rust, taupe. Only the chosen category shows its colour (the rest dim to steps of grey), so no two of them have to
-   *  be told apart side by side; each is light enough to read on the black cards. css/app.css repeats them as --cat-0
-   *  to --cat-5. */
+  /** The categories' colours, one a category, fixed (never by rank), from the user's palette: clay, slate, sage, sand,
+   *  rust, taupe, on the plan's bar and each saved trip's small bar. Each is light enough to read on the black cards,
+   *  and the plan's bar names every part in its key, so none is told by its colour alone. css/app.css repeats them as
+   *  --cat-0 to --cat-5. */
   const LAMPS = ['#C18B68', '#718096', '#AAA58C', '#D6C3A5', '#A96C49', '#847773'];
 
   /** Currencies: code, name, the country whose round flag stands for it, decimals shown on small amounts. */

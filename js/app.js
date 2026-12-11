@@ -161,8 +161,8 @@
 
   /*
    * The total, read left to right like a headline: the figure and the other currency under it, a bar of where the
-   * money goes (the biggest sections in steps of grey, the rest together, as a subtotal's parts), then a person's and
-   * a day's part side by side.
+   * money goes (each section in its own colour, as on the saved trips' small bars), then a person's and a day's part
+   * side by side.
    */
   function renderTotal(t) {
     const h = home(), disp = dispCur(t), k = r.rate(h, disp);
@@ -173,13 +173,11 @@
       const other = disp === h ? t.currency : h;
       swap = `<button class="tt-swap" data-act="display" data-val="${disp === h ? 'trip' : 'home'}" aria-label="${T('Show totals in {cur}', { cur: esc(other) })}">≈ ${money(r.totalHome * r.rate(h, other))} ${esc(other)}${icon('swap')}</button>`;
     }
-    const all = D.CATEGORIES.map((c) => ({ name: T(c.name), v: r.sections[c.id].home })).filter((x) => x.v > 0 && isFinite(x.v)).sort((a, b) => b.v - a.v);
-    const sum = all.reduce((a, x) => a + x.v, 0);
+    // every section in its own colour and in the planner's order, as on the saved trips' small bars
+    const list = D.CATEGORIES.map((c, i) => ({ name: T(c.name), v: r.sections[c.id].home, c: `var(--cat-${i})` })).filter((x) => x.v > 0 && isFinite(x.v));
+    const sum = list.reduce((a, x) => a + x.v, 0);
     let bar = '';
     if (sum > 0) {
-      const shown = all.length > PART_GREYS.length ? all.slice(0, PART_GREYS.length - 1) : all;
-      const list = shown.map((x, i) => ({ ...x, c: PART_GREYS[i] }));
-      if (shown.length < all.length) list.push({ name: T('Other'), v: all.slice(shown.length).reduce((a, x) => a + x.v, 0), c: PART_OTHER });
       const label = list.map((x) => `${x.name} ${pct(x.v / sum)}`).join(', ');
       bar = `<div class="tt-bar" role="img" aria-label="${esc(T('Where the money goes: {list}', { list: label }))}">${list.map((x) => `<span style="flex:${x.v} 1 0;background:${x.c}"></span>`).join('')}</div>
         <div class="tt-keys" aria-hidden="true">${list.map((x) => `<span><i style="background:${x.c}"></i>${esc(x.name)} ${pct(x.v / sum)}</span>`).join('')}</div>`;
