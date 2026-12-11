@@ -43,7 +43,15 @@
         s.bags = int(s.bags, 0, 2, 1); s.stops = int(s.stops, 0, 2, 0);
         s.roundTrip = s.roundTrip !== false; s.cabin = !!s.cabin;
       }
-      if (c.id === 'stays' && !D.STAYS[s.platform]) s.platform = 'airbnb';
+      if (c.id === 'stays') {
+        if (!D.STAYS[s.platform]) s.platform = 'airbnb';
+        // the price a night for each number of people; a trip from before that has one price, for its people then
+        const by = {};
+        if (s.byPeople && typeof s.byPeople === 'object') for (const [n, v] of Object.entries(s.byPeople)) { const k = int(n, 1, 60, 0); if (k && amount(v) > 0) by[k] = amount(v); }
+        if (!Object.keys(by).length && s.nightly > 0) by[int(trip.people, 1, 60, base.people)] = s.nightly;
+        s.byPeople = by;
+        s.nightly = 0;
+      }
     }
     if (typeof trip.id !== 'string') trip.id = base.id;
     trip.name = String(trip.name == null ? base.name : trip.name).slice(0, 40);

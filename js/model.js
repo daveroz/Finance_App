@@ -7,8 +7,9 @@
  *                card fee; in cash abroad, the rate the exchange house quotes (or, for dollars changed there,
  *                what a dollar costs at home over what it gets there)
  *   food       = its items plus service (the tab's 10% "Service Fee")
- *   flights    = fares plus the chosen airline's seat and bag fees; stays = nights plus the platform's cleaning,
- *                guest fee and taxes
+ *   flights    = fares plus the chosen airline's seat and bag fees; stays = nights (at the price a night for the
+ *                trip's number of people, as a listing changes its price with the guests) plus the platform's
+ *                cleaning, guest fee and taxes
  *
  * Pure functions, no DOM: rates come in as rate(from, to). Loaded by the page and by Node's tests.
  */
@@ -120,13 +121,40 @@
     return sec.nights != null ? Math.max(0, sec.nights) : nightsOf(trip);
   }
 
+  /**
+   * The price a night for so many people. A listing's price a night changes with the number of guests searched for
+   * (Airbnb's does; rooms elsewhere are priced for their guests too), so a stay keeps the price typed for each
+   * number of people (byPeople). For a number not typed, an estimate from the typed ones: between two of them, the
+   * line between; past the largest, its last step again (or its price, with only one); under the smallest, the
+   * smallest's price. With none typed, the one price a night (nightly, as older trips had it) is for any number.
+   * `base` is the listing's own price, for the fewest people typed: what its cleaning estimate goes by.
+   */
+  function nightlyFor(sec, people) {
+    const known = Object.entries(sec.byPeople || {}).map(([n, v]) => [Math.round(+n), num(v)])
+      .filter(([n, v]) => n >= 1 && v > 0).sort((a, b) => a[0] - b[0]);
+    if (!known.length) { const v = Math.max(0, num(sec.nightly)); return { price: v, est: false, typed: false, base: v }; }
+    const lo = known[0], hi = known[known.length - 1], base = lo[1];
+    const hit = known.find(([n]) => n === people);
+    if (hit) return { price: hit[1], est: false, typed: true, base };
+    if (people < lo[0]) return { price: lo[1], est: true, typed: false, base };
+    if (people > hi[0]) {
+      if (known.length < 2) return { price: hi[1], est: true, typed: false, base };
+      const a = known[known.length - 2], step = (hi[1] - a[1]) / (hi[0] - a[0]);
+      return { price: Math.max(0, hi[1] + step * (people - hi[0])), est: true, typed: false, base };
+    }
+    const i = known.findIndex(([n]) => n > people), a = known[i - 1], b = known[i];
+    return { price: a[1] + (b[1] - a[1]) * (people - a[0]) / (b[0] - a[0]), est: true, typed: false, base };
+  }
+
   /** Rows of the stays section: nights, cleaning (once), the platform's guest fee, and taxes. */
   function stayRows(sec, trip) {
     const p = D.STAYS[sec.platform] || D.STAYS.airbnb;
     const nights = stayNights(sec, trip);
-    const nightly = Math.max(0, num(sec.nightly));
+    const people = Math.max(0, trip.people || 0);
+    const night = nightlyFor(sec, people), nightly = night.price;
     const stay = nightly * nights;
-    const cleaning = sec.cleaning != null ? Math.max(0, sec.cleaning) : nights > 0 ? nightly * p.cleaning : 0;
+    // a host's cleaning fee doesn't change with the guests: the estimate goes by the listing's own price
+    const cleaning = sec.cleaning != null ? Math.max(0, sec.cleaning) : nights > 0 ? night.base * p.cleaning : 0;
     const servicePct = sec.service != null ? sec.service : p.service;
     const taxPct = sec.tax != null ? sec.tax : p.tax;
     const base = stay + cleaning;
@@ -134,7 +162,7 @@
     const cityTax = Math.max(0, num(sec.cityTax)) * Math.max(0, trip.people || 0) * nights;
     const taxes = base * taxPct / 100 + cityTax;
     const rows = [
-      { key: 'nights', kind: 'nights', name: 'Nights', unit: nightly, qty: nights, amount: stay, est: false },
+      { key: 'nights', kind: 'nights', name: 'Nights', unit: nightly, people, qty: nights, amount: stay, est: night.est },
       { key: 'cleaning', kind: 'cleaning', name: 'Cleaning', amount: cleaning, est: sec.cleaning == null && cleaning > 0, platform: p },
     ];
     if (servicePct > 0 || sec.service != null) rows.push({ key: 'service', kind: 'service', name: 'Service fee', pct: servicePct, amount: service, est: sec.service == null, platform: p });
@@ -228,7 +256,7 @@
     return counts;
   }
 
-  root.TripModel = { compute, quantity, waffle, nightsOf, stayNights, airlineOf, airlineFee, sectionCurrency, isForeign, payFee,
+  root.TripModel = { compute, quantity, waffle, nightsOf, stayNights, nightlyFor, airlineOf, airlineFee, sectionCurrency, isForeign, payFee,
     cashRoute, cashOf };
   if (typeof module !== 'undefined') module.exports = root.TripModel;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -89,6 +89,31 @@ test('stays: nights, Airbnb cleaning once, guest fee and taxes on nights + clean
   close(w.taxes.amount, (12600000 + 252000) * 0.04);
 });
 
+test('stays: the price a night follows the number of people, as a listing does', () => {
+  const t = workbookTrip(); // 3 people, 14 nights, Airbnb at 900,000 a night for 3
+  const nights = (trip) => M.compute(trip, settings, rate).sections.stays.rows.find((r) => r.key === 'nights');
+  assert.deepEqual([nights(t).unit, nights(t).est], [900000, false]);
+  // only the price for 3 typed: 4 people is an estimate at the same price, until it's typed
+  assert.deepEqual([nights({ ...t, people: 4 }).unit, nights({ ...t, people: 4 }).est], [900000, true]);
+  t.sections.stays.byPeople[4] = 1100000;
+  const four = { ...t, people: 4 };
+  assert.deepEqual([nights(four).unit, nights(four).est], [1100000, false]);
+  assert.equal(nights(four).amount, 1100000 * 14);
+  // past the largest typed, the last step again; under the smallest, its price; between two, the line between them
+  assert.equal(M.nightlyFor(t.sections.stays, 6).price, 1500000);
+  assert.equal(M.nightlyFor(t.sections.stays, 1).price, 900000);
+  assert.equal(M.nightlyFor({ byPeople: { 2: 800000, 5: 1100000 } }, 3).price, 900000);
+  // the cleaning estimate keeps to the listing's own price, for the fewest people typed
+  const cleaning = M.compute(four, settings, rate).sections.stays.rows.find((r) => r.key === 'cleaning');
+  assert.equal(cleaning.amount, 900000 * 0.4);
+  // one more person adds the difference every night, with the guest fee and taxes on it
+  const more = M.compute(four, settings, rate).sections.stays.subtotal - M.compute(t, settings, rate).sections.stays.subtotal;
+  close(more, 200000 * 14 * (1 + 0.142 + 0.08));
+  // a trip from before keeps its one price for any number of people
+  const old = { ...t, sections: { ...t.sections, stays: { ...t.sections.stays, byPeople: undefined, nightly: 700000 } }, people: 5 };
+  assert.deepEqual([nights(old).unit, nights(old).est], [700000, false]);
+});
+
 test('airline estimates: seats per take-off, bags per direction, cabin bag only where charged', () => {
   const t = D.sampleTrip(); // Avianca, long-haul, round trip, direct, standard seat, one bag
   const usd = 3900;

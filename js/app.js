@@ -352,7 +352,7 @@
         break;
       }
       case 'nights':
-        detail = sec.nightly > 0 ? T('{price} a night × {nights}', { price: `${price(row.unit, cur)} ${esc(cur)}`, nights: plural(row.qty, 'night') }) : T('Tap to set the price a night');
+        detail = row.unit > 0 ? T('{price} a night for {people} × {nights}', { price: `${row.est ? '~' : ''}${price(row.unit, cur)} ${esc(cur)}`, people: plural(row.people, 'person'), nights: plural(row.qty, 'night') }) : T('Tap to set the price a night');
         break;
       case 'cleaning':
         detail = sec.cleaning != null ? T('Your price, once per stay') : T(row.platform.cleaningNote);
@@ -772,20 +772,29 @@
           <div class="actions">${closeBtn()}</div>` };
       }
       case 'nights': {
-        const nights = M.stayNights(sec, t);
-        return { title: T('Nights'), sub: T(D.STAYS[sec.platform].name), body: `
-          <div class="field"><span class="lbl">${T('Price a night, for everyone')}</span>${moneyWell(cur, 'data-target="sec" data-field="nightly"', sec.nightly || null, '0')}</div>
+        // the price a night for the trip's people, then for other numbers of people: what the listing shows for each
+        const nights = M.stayNights(sec, t), p = D.STAYS[sec.platform], by = sec.byPeople || {};
+        const typed = (n) => (by[n] > 0 ? by[n] : null);
+        const guess = (n) => { const x = M.nightlyFor(sec, n); return x.price > 0 ? price(x.price, cur) : '0'; };
+        const counts = [...new Set([t.people - 1, t.people + 1, t.people + 2, ...Object.keys(by).filter((n) => by[n] > 0).map(Number)])]
+          .filter((n) => n >= 1 && n <= 60 && n !== t.people).sort((a, b) => a - b);
+        const others = counts.map((n) => `<div class="row"><div class="words"><div class="name">${T('For {people}', { people: plural(n, 'person') })}</div><div class="detail">${typed(n) ? T('Your price') : T('Estimate')}</div></div>
+            <input class="well inline" inputmode="decimal" autocomplete="off" data-num data-nullable data-target="byPeople" data-field="${n}" value="${shown(typed(n))}" placeholder="${guess(n)}" aria-label="${T('Price a night, for {people}', { people: plural(n, 'person') })}"></div>`).join('');
+        return { title: T('Nights'), sub: T(p.name), body: `
+          <div class="field"><span class="lbl">${T('Price a night, for {people}', { people: plural(t.people, 'person') })}</span>${moneyWell(cur, `data-target="byPeople" data-field="${t.people}" data-nullable`, typed(t.people), guess(t.people))}</div>
+          <p class="dnote">${esc(T(p.guestNote))}. ${T("Type the price for each number of people you look up: the plan uses the one for the trip's people, and estimates the others from them.")}</p>
+          <div class="field"><span class="lbl">${T('For other numbers of people')}</span><div class="card list by-people">${others}</div></div>
           <div class="field"><div class="well stepper"><div class="words"><div class="name">${T('Nights')}</div><div class="detail">${sec.nights == null ? T("The trip's {nights}", { nights: plural(M.nightsOf(t), 'night') }) : T('Yours · the trip has {nights}', { nights: plural(M.nightsOf(t), 'night') })}</div></div>
             ${stepBtn('sec', 'nights', -1, 0, 365, T('One night fewer'), nights <= 0)}
             <span class="count" data-of="nights">${nights}</span>
             ${stepBtn('sec', 'nights', 1, 0, 365, T('One more night'), nights >= 365)}</div></div>
           ${sec.nights != null ? `<p class="dnote"><button class="btn" style="min-height:34px" data-act="nights-auto">${T("Follow the trip's nights")}</button></p>` : ''}
-          ${result(`${price(sec.nightly || 0, cur)} ${esc(cur)} × ${plural(nights, 'night')}`, row.amount, cur)}
+          ${result(`${row.est ? '~' : ''}${price(row.unit, cur)} ${esc(cur)} × ${plural(nights, 'night')}`, row.amount, cur)}
           <div class="actions">${closeBtn()}</div>` };
       }
       case 'cleaning': {
         const p = D.STAYS[sec.platform];
-        const est = M.stayNights(sec, t) > 0 ? (sec.nightly || 0) * p.cleaning : 0;
+        const est = M.stayNights(sec, t) > 0 ? M.nightlyFor(sec, t.people).base * p.cleaning : 0;
         return { title: T('Cleaning'), sub: T(p.name), body: `
           <div class="field"><span class="lbl">${T('Cleaning fee, once per stay')}</span>${moneyWell(cur, 'data-target="sec" data-field="cleaning" data-nullable', sec.cleaning, price(est, cur))}</div>
           <p class="dnote">${esc(T(p.cleaningNote))}${p.cleaning ? T(': ~{price} here', { price: `${price(est, cur)} ${esc(cur)}` }) : ''}. ${T("Leave it empty to use the estimate, or type the listing's fee.")}</p>
@@ -797,7 +806,7 @@
         return { title: T('Service fee'), sub: T(p.name), body: `
           <div class="field"><span class="lbl">${T('Of nights and cleaning')}</span>${pctWell('data-target="sec" data-field="service" data-nullable', sec.service, String(p.service))}</div>
           <p class="dnote">${esc(T(p.serviceNote))}: ${T("up to {pct}% where it's charged. Some listings already include it in the price; type 0 for those.", { pct: p.service })}</p>
-          ${result(T('{pct}% of {amount}', { pct: +(row ? row.pct : 0).toFixed(2), amount: `${price((sec.nightly || 0) * M.stayNights(sec, t) + (s.rows.find((x) => x.key === 'cleaning') || {}).amount, cur)} ${esc(cur)}` }), row ? row.amount : 0, cur)}
+          ${result(T('{pct}% of {amount}', { pct: +(row ? row.pct : 0).toFixed(2), amount: `${price(s.rows.filter((x) => x.key === 'nights' || x.key === 'cleaning').reduce((a, x) => a + x.amount, 0), cur)} ${esc(cur)}` }), row ? row.amount : 0, cur)}
           <div class="actions">${closeBtn()}</div>` };
       }
       case 'taxes': {
@@ -1022,6 +1031,7 @@
     if (!(k > 0) || from === to) return;
     for (const it of sec.items) it.price = roundTo(it.price * k, to);
     for (const f of ['seatPrice', 'bagPrice', 'cabinPrice', 'nightly', 'cleaning', 'cityTax']) if (sec[f] != null && sec[f] !== 0) sec[f] = roundTo(sec[f] * k, to);
+    for (const n of Object.keys(sec.byPeople || {})) if (sec.byPeople[n] > 0) sec.byPeople[n] = roundTo(sec.byPeople[n] * k, to);
   }
 
   function targetOf(el) {
@@ -1032,6 +1042,8 @@
       case 'ui': return d;
       case 'sec': return t.sections[el.dataset.sec || (d && d.sec)];
       case 'item': { const sec = d && t.sections[d.sec]; return sec && sec.items.find((x) => x.id === d.id); }
+      // a stay's price a night for a number of people (the field is the number)
+      case 'byPeople': { const sec = d && t.sections[d.sec]; if (!sec) return null; if (!sec.byPeople) sec.byPeople = {}; return sec.byPeople; }
     }
     return null;
   }

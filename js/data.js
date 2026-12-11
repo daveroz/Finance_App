@@ -103,14 +103,19 @@
    *  - Booking.com: no guest fee; apartments sometimes add cleaning (about 15% of a night across listings); VAT and
    *    city taxes not in the shown price average about 10%.
    *  - Hotel: housekeeping is included; VAT, sales and city taxes added at the desk average about 12%.
+   * A stay's price a night is for a number of people: each platform prices a listing or a room for the guests searched
+   * for, so the plan keeps a price for each number of people typed (model.nightlyFor).
    */
   const STAYS = {
     airbnb: { name: 'Airbnb', cleaning: 0.4, service: 14.2, tax: 8,
-      cleaningNote: 'Once per stay, about 40% of a night', serviceNote: "Airbnb's guest fee", taxNote: 'Occupancy taxes Airbnb collects' },
+      cleaningNote: 'Once per stay, about 40% of a night', serviceNote: "Airbnb's guest fee", taxNote: 'Occupancy taxes Airbnb collects',
+      guestNote: "Airbnb's price a night changes with the number of guests you search for" },
     booking: { name: 'Booking.com', cleaning: 0.15, service: 0, tax: 10,
-      cleaningNote: 'Some apartments charge it once, about 15% of a night', serviceNote: 'No guest fee', taxNote: 'VAT and city tax not in the shown price' },
+      cleaningNote: 'Some apartments charge it once, about 15% of a night', serviceNote: 'No guest fee', taxNote: 'VAT and city tax not in the shown price',
+      guestNote: 'Rooms are priced for the guests you search for; more people can mean a dearer room' },
     hotel: { name: 'Hotel', cleaning: 0, service: 0, tax: 12,
-      cleaningNote: 'Housekeeping is included', serviceNote: 'No service fee', taxNote: 'VAT, sales and city taxes at the desk' },
+      cleaningNote: 'Housekeeping is included', serviceNote: 'No service fee', taxNote: 'VAT, sales and city taxes at the desk',
+      guestNote: "A room's price depends on how many people stay in it; more can mean a bigger room" },
   };
 
   // the bank's fee on card payments abroad, in %. Cash has no fee setting: each trip keeps the exchange houses' rates
@@ -131,7 +136,7 @@
         flights: { currency: 'local', pay: 'card', airline: 'avianca', haul: 'long', roundTrip: true, stops: 0,
           seat: 'standard', bags: 1, cabin: false, seatPrice: null, bagPrice: null, cabinPrice: null,
           items: [item(L('Tickets'), 5500000, 'person', 'once')] },
-        stays: { currency: 'local', pay: 'card', platform: 'airbnb', nightly: 900000, nights: null,
+        stays: { currency: 'local', pay: 'card', platform: 'airbnb', nightly: 0, byPeople: { 3: 900000 }, nights: null,
           cleaning: null, service: null, tax: null, cityTax: 0, items: [] },
         food: { currency: 'foreign', pay: 'card', service: 10, items: [
           item(L('Breakfast'), 15, 'person', 'night'), item(L('Lunch'), 30, 'person', 'night'),
@@ -157,7 +162,7 @@
         flights: { currency: 'local', pay: 'card', airline: 'avianca', haul: 'long', roundTrip: true, stops: 0,
           seat: 'none', bags: 1, cabin: false, seatPrice: null, bagPrice: null, cabinPrice: null,
           items: [item(L('Tickets'), 0, 'person', 'once')] },
-        stays: { currency: 'foreign', pay: 'card', platform: 'airbnb', nightly: 0, nights: null,
+        stays: { currency: 'foreign', pay: 'card', platform: 'airbnb', nightly: 0, byPeople: {}, nights: null,
           cleaning: null, service: null, tax: null, cityTax: 0, items: [] },
         food: { currency: 'foreign', pay: 'card', service: 10, items: [
           item(L('Breakfast'), 0, 'person', 'night'), item(L('Lunch'), 0, 'person', 'night'), item(L('Dinner'), 0, 'person', 'day')] },

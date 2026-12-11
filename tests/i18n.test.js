@@ -24,7 +24,7 @@ test('every phrase in the app has its Spanish', () => {
 });
 
 test('the names the data gives the app have their Spanish', () => {
-  const names = [...D.CATEGORIES.map((c) => c.name), ...Object.values(D.STAYS).flatMap((p) => [p.name, p.cleaningNote, p.serviceNote, p.taxNote])];
+  const names = [...D.CATEGORIES.map((c) => c.name), ...Object.values(D.STAYS).flatMap((p) => [p.name, p.cleaningNote, p.serviceNote, p.taxNote, p.guestNote])];
   for (const a of D.AIRLINES) for (const h of a.home.split(' · ')) names.push(h);
   // the rows the model adds by itself (js/model.js)
   names.push('Another airline', 'Seats', 'Checked bags', 'Cabin bag', 'Nights', 'Cleaning', 'Service fee', 'Taxes', 'Service and tips');

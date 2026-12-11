@@ -134,7 +134,9 @@ done, connecting says so and shows the two values to register.
   estimated per flight (every take-off), checked bags per direction, and a cabin bag only where the airline charges
   for one. Every estimate can be replaced with the price you actually see.
 - **Stays:** Airbnb, Booking.com or Hotel, each with its own cleaning fee, guest service fee and taxes (below). Add an
-  optional city tax per person per night.
+  optional city tax per person per night. A listing's price a night changes with the number of guests searched for,
+  so the price is typed for the trip's people, and for any other number of people you look up; the plan uses the one
+  for the trip's people and estimates the rest from them.
 - **Trips:** the backups first, laid out as Monthwise's Settings: Google Drive (the Android app backs up on a
   schedule, below), then a backup file to save or restore from. Under them, your saved trips: as many as you like,
   duplicate one to compare versions. Trips are kept on the device (localStorage).
@@ -192,7 +194,9 @@ cash rate = the exchange house's rate for 1 of the trip's currency, or, via doll
 
   Fees are typical USD figures for the cheapest economy fare, converted at today's rate. They are estimates and vary
   by route and date.
-- **Stays:** nightly price × nights, then:
+- **Stays:** the price a night for the trip's number of people × nights. A number of people with no price typed is
+  estimated from those typed: between two, the line between them; past the largest, its last step again; under the
+  smallest, its price. Then:
 
   | Platform    | Cleaning (once)       | Guest service fee | Taxes |
   |-------------|-----------------------|-------------------|-------|
