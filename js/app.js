@@ -160,49 +160,42 @@
   }
 
   /*
-   * The driver display: four framed readouts round the total, as on the car's instrument display. Each frame is
-   * six edges (js/motion.js draws them at start-up): the inner side's two halves out from the middle, the top and
-   * bottom away from the display's centre line, then the outer side's halves closing towards the middle.
+   * The total, as a bill: a line for each section with what it costs and its share of the trip, the rule under each
+   * line filled to that share, a double rule, then the total with a person's and a day's part of it. A line opens its
+   * section further down, so the bill is also the page's index.
    */
-  const HEAD_TO = { L: 'left', R: 'right', U: 'top', D: 'bottom' };
-  function frame(inner) {
-    const outer = inner === 'r' ? 'l' : 'r', way = inner === 'r' ? 'L' : 'R';
-    return [[`v ${inner} up`, 'U', 0], [`v ${inner} dn`, 'D', 0], ['h t', way, 1], ['h b', way, 1], [`v ${outer} up`, 'D', 2], [`v ${outer} dn`, 'U', 2]]
-      .map(([cls, w, phase]) => `<span class="fe ${cls}" data-way="${w}" data-phase="${phase}" aria-hidden="true"><span class="fh" style="background:linear-gradient(to ${HEAD_TO[w]}, rgb(255 255 255 / 0), #FFFFFF)"></span></span>`).join('');
-  }
-  function readout(name, val, side, attrs) {
-    const tag = attrs ? 'button' : 'div';
-    return `<${tag} class="readout${side === 'r' ? ' r' : ''}"${attrs ? ' ' + attrs : ''}>${frame(side === 'l' ? 'r' : 'l')}<span class="ro-name">${name}</span><span class="ro-val">${val}</span></${tag}>`;
-  }
-
-  function renderHero(t) {
+  function renderBill(t) {
     const h = home(), disp = dispCur(t), k = r.rate(h, disp);
     const total = r.totalHome * k, fig = money(total);
-    let bottomLeft;
+    const lines = D.CATEGORIES.map((c) => {
+      const s = r.sections[c.id], v = s.home * k, name = esc(T(c.name));
+      const share = r.totalHome > 0 && isFinite(s.home) ? s.home / r.totalHome : 0;
+      const label = T('Go to {name}: {amount}, {share} of the trip', { name, amount: `${money(v)} ${esc(disp)}`, share: pct(share) });
+      return `<button class="bill-line" data-act="jump" data-sec="${c.id}" data-key="bill-${c.id}" aria-label="${label}">
+          <span class="bl-name">${name}</span><span class="bl-val" data-n="${isFinite(v) ? Math.round(v) : ''}">${money(v)}</span><span class="bl-pct">${pct(share)}</span>${icon('chevron', { cls: 'chev' })}
+          <span class="bl-rule" aria-hidden="true"><span style="width:${(Math.min(1, share) * 100).toFixed(2)}%"></span></span></button>`;
+    }).join('');
+    let swap = '';
     if (t.currency !== h) {
       const other = disp === h ? t.currency : h;
-      bottomLeft = readout(`${T('In {cur}', { cur: esc(other) })}${icon('swap')}`, money(r.totalHome * r.rate(h, other)), 'l',
-        `data-act="display" data-val="${disp === h ? 'trip' : 'home'}" aria-label="${T('Show totals in {cur}', { cur: esc(other) })}"`);
-    } else bottomLeft = readout(T('People'), String(t.people), 'l');
+      swap = `<button class="bill-swap" data-act="display" data-val="${disp === h ? 'trip' : 'home'}" aria-label="${T('Show totals in {cur}', { cur: esc(other) })}">≈ ${money(r.totalHome * r.rate(h, other))} ${esc(other)}${icon('swap')}</button>`;
+    }
     return `
-      <section class="hero" aria-label="${T('Trip total')}">
-        <div class="ro-row top">${readout(T('A person'), money(r.perPerson * k), 'l')}${readout(T('A day'), money(r.perDay * k), 'r')}</div>
-        <div class="hero-lbl">${T('Trip total')}</div>
-        <div class="hero-total" data-n="${isFinite(total) ? Math.round(total) : ''}" style="--len:${fig.length}">${fig}</div>
-        <div class="hero-unit"><span class="line a" aria-hidden="true"></span><span class="unit">${esc(disp)}</span><span class="line b" aria-hidden="true"></span></div>
-        <div class="ro-row bottom">${bottomLeft}${readout(T('Nights'), String(r.nights), 'r')}</div>
+      <section class="bill" aria-label="${T('Trip total')}">
+        <div class="bill-lines">${lines}</div>
+        <div class="bill-rule" aria-hidden="true"><span></span><span></span></div>
+        <div class="bill-total"><span class="lbl b">${T('Total')}</span><span class="bill-fig" data-n="${isFinite(total) ? Math.round(total) : ''}" style="--len:${fig.length}">${fig}</span><span class="unit">${esc(disp)}</span></div>
+        <div class="bill-per">${T('{a} a person · {b} a day', { a: money(r.perPerson * k), b: money(r.perDay * k) })}</div>
+        ${swap}
       </section>`;
   }
 
   function factTile(t, field, name, min, max, less, more) {
     const v = t[field];
     return `<div class="fact">
-        <span class="lbl">${name}</span>
-        <div class="step-line">
-          <span class="fact-val" style="--d:${String(v).length}"><span data-of="${field}">${v}</span></span>
-          ${roundBtn(`data-act="step" data-target="trip" data-field="${field}" data-d="-1" data-min="${min}" data-max="${max}"`, 'minus', less, v <= min)}
-          ${roundBtn(`data-act="step" data-target="trip" data-field="${field}" data-d="1" data-min="${min}" data-max="${max}"`, 'plus', more, v >= max)}
-        </div>
+        <div class="fact-words"><span class="lbl">${name}</span><span class="fact-val" style="--d:${String(v).length}"><span data-of="${field}">${v}</span></span></div>
+        ${roundBtn(`data-act="step" data-target="trip" data-field="${field}" data-d="-1" data-min="${min}" data-max="${max}"`, 'minus', less, v <= min)}
+        ${roundBtn(`data-act="step" data-target="trip" data-field="${field}" data-d="1" data-min="${min}" data-max="${max}"`, 'plus', more, v >= max)}
       </div>`;
   }
 
@@ -220,12 +213,12 @@
         <div class="head-acts">${backupBtn()}${roundBtn('data-act="new-trip"', 'plus', T('New trip'))}</div>
       </div>
       ${tripBar()}
-      ${renderHero(t)}
-      <div class="facts">
-        ${factTile(t, 'people', T('People'), 1, 60, T('One person fewer'), T('One more person'))}
-        ${factTile(t, 'days', T('Days'), 1, 365, T('One day fewer'), T('One more day'))}
-      </div>
-      <div class="cur-card">
+      ${renderBill(t)}
+      <div class="levers">
+        <div class="facts">
+          ${factTile(t, 'people', T('People'), 1, 60, T('One person fewer'), T('One more person'))}
+          ${factTile(t, 'days', T('Days'), 1, 365, T('One day fewer'), T('One more day'))}
+        </div>
         <button class="cur-row" data-act="open" data-dlg="currency" data-for="trip" aria-label="${T('Trip currency: {cur}. Change', { cur: esc(t.currency) })}">
           ${flag(t.currency)}
           <span class="words"><span class="name">${esc(curName(t.currency, (D.CURRENCY[t.currency] || {}).name || t.currency))}</span><span class="detail">${rateWords}</span></span>
@@ -944,8 +937,8 @@
   }
 
   // ---------------------------------------------------------------- motion
-  /** The plan's driver display starts up, as the car's does. */
-  const bootHero = () => MO.boot($('#page-plan .hero'), money);
+  /** The plan's bill starts up: its lines come in, their rules fill to each share and the total counts up. */
+  const bootHero = () => MO.bill($('#page-plan .bill'), money);
   /** The summary's figure counts up, its bar lights up left to right and its rows fill. */
   const summaryIn = (root) => MO.chart(root, money);
   /** What a page does as it comes into view, after rising. */
@@ -1088,11 +1081,18 @@
       case 'display': {
         S.settings.display = el.dataset.val;
         S.save(); render();
-        const hero = $('#page-plan .hero');
+        const bill = $('#page-plan .bill');
         MO.at(tap, () => {
-          MO.countUp($('.hero-total', hero), money, 0, 700);
-          for (const v of $$('.ro-val', hero)) MO.roll(v);
+          MO.countUp($('.bill-fig', bill), money, 0, 700);
+          for (const v of $$('.bl-val', bill)) MO.countUp(v, money, 0, 700);
         });
+        return;
+      }
+      case 'jump': {
+        // a line of the bill: down to its section
+        const sec = document.getElementById('sec-' + el.dataset.sec);
+        if (!sec) return;
+        sec.scrollIntoView({ behavior: MO.still() ? 'auto' : 'smooth', block: 'start' });
         return;
       }
       case 'per':
