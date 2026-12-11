@@ -161,29 +161,27 @@ h1, h2, p { margin: 0; }
   overflow: hidden; pointer-events: none; transition: transform 460ms var(--ease), width 460ms var(--ease); }
 .strip-frame.still { transition: none; }
 
-/* ------------------------------------------------------------------ the total: the bill */
-/* a line a section, the rule under it filled to its share (js/motion.js fills them at start-up), a double rule drawn
-   out from the middle, then the total */
-.bill { padding: 4px 18px 16px; background: var(--card); container-type: inline-size; }
-button.bill-line { position: relative; width: 100%; height: 40px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0;
-  background: none; color: var(--ink); text-align: left; font: 400 15px/1.2 var(--font); }
-button.bill-line:active { background: #181818; }
-.bl-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bl-val { flex: none; font-family: var(--fig); white-space: nowrap; }
-.bl-pct { flex: none; width: 34px; text-align: right; font: 500 12px/1 var(--font); color: var(--label); }
-.bill-line .chev { width: 12px; height: 12px; color: var(--tick); }
-.bl-rule { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--div); pointer-events: none; }
-.bl-rule span { display: block; height: 100%; background: var(--label); transform-origin: 0 50%; }
-.bill-rule { margin-top: 14px; display: grid; gap: 3px; }
-.bill-rule span { height: 1px; background: var(--soft); }
-.bill-total { margin-top: 14px; display: flex; align-items: baseline; gap: 8px; }
-.bill-total .lbl { flex: 1; min-width: 0; }
-.bill-fig { font: 700 34px/1 var(--font); letter-spacing: -0.02em; color: var(--ink); white-space: nowrap;
-  font-size: min(34px, calc((100cqw - 100px) / (var(--len, 10) * 0.6))); }
-.bill-per { margin-top: 8px; text-align: right; font: 400 13px/1.4 var(--font); color: var(--soft); }
-button.bill-swap { display: flex; align-items: center; gap: 6px; min-height: 30px; margin: 0 0 0 auto; padding: 0; border: 0; background: none;
-  color: var(--soft); font: 400 13px/1.4 var(--font); }
-button.bill-swap .icon { width: 13px; height: 13px; }
+/* ------------------------------------------------------------------ the total: a headline and a strip */
+/* the figure read left to right, the other currency under it, a bar of where the money goes (js/motion.js lights it up
+   from the left at start-up), then a person's and a day's part side by side */
+.trip-total { padding: 18px 18px 0; background: var(--card); container-type: inline-size; }
+.tt-lbl { display: block; font: 500 11px/1.2 var(--font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); }
+.tt-head { margin-top: 8px; display: flex; align-items: baseline; gap: 8px; }
+.tt-fig { font: 700 42px/1 var(--font); letter-spacing: -0.02em; color: var(--ink); white-space: nowrap;
+  font-size: min(42px, calc((100cqw - 52px) / (var(--len, 10) * 0.6))); }
+button.tt-swap { display: flex; align-items: center; gap: 6px; min-height: 30px; margin-top: 4px; padding: 0; border: 0; background: none;
+  color: var(--soft); font: 400 14px/1.3 var(--font); }
+button.tt-swap .icon { width: 14px; height: 14px; }
+.tt-bar { margin-top: 14px; height: 8px; display: flex; gap: 2px; }
+.tt-bar span { min-width: 3px; transform-origin: 0 50%; }
+.tt-keys { margin-top: 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; font: 400 13px/1.25 var(--font); color: var(--soft); }
+.tt-keys > span { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tt-keys i { width: 9px; height: 9px; flex: none; }
+.tt-strip { margin: 16px -18px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--div); }
+.tt-cell { min-width: 0; padding: 12px 18px 14px; }
+.tt-cell + .tt-cell { border-left: 1px solid var(--div); }
+.tt-cell .lbl { display: block; font-size: 10px; }
+.tt-val { display: block; margin-top: 4px; font: 500 18px/1.15 var(--fig); letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ------------------------------------------------------------------ people, days and the trip's currency: one card */
 .levers { margin-top: var(--gap); background: var(--card); }
@@ -218,7 +216,6 @@ button.cur-row:active { background: #181818; }
   font: 700 calc(var(--s) * 0.25)/1 var(--font); letter-spacing: 0.08em; color: var(--ink); }
 
 /* ------------------------------------------------------------------ a section of the plan */
-.sec { scroll-margin-top: calc(var(--inset-top) - 8px); }
 .sec-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 30px 0 12px; }
 .pay { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
 .pay.one { grid-template-columns: minmax(0, 1fr); }

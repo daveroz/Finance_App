@@ -1,10 +1,10 @@
 /*
- * The planner's motion, after the car's lights and its start-up: lines drawn out from the middle, rules filling to a
- * share, the figure counting up, pages rising from the bottom, a light opening along the top and gliding along the tab
- * bar, a glint through a switch, a light running once round a round button. All of it with the Web Animations API, so
- * the page's redraws (js/morph.js rewrites attributes) never cut an animation short, and every animation ends where
- * the page already is: nothing is left applied afterwards. With "reduce motion" on, nothing moves and numbers show
- * straight away.
+ * The planner's motion, after the car's lights and its start-up: lines drawn out from the middle, bars lighting up
+ * from the left, the figure counting up, pages rising from the bottom, a light opening along the top and gliding along
+ * the tab bar, a glint through a switch, a light running once round a round button. All of it with the Web Animations
+ * API, so the page's redraws (js/morph.js rewrites attributes) never cut an animation short, and every animation ends
+ * where the page already is: nothing is left applied afterwards. With "reduce motion" on, nothing moves and numbers
+ * show straight away.
  */
 (function (root) {
   const EASE = 'cubic-bezier(.2,.8,.2,1)';
@@ -82,7 +82,7 @@
    * Its figure counts up, its bar lights up left to right and its category rows fill, one after another. Each starts
    * when its own `CHART` time comes, and all of them land together at SETTLED after the tap: the figure's last count,
    * every part of the bar and every row, whatever their number, so the whole chart is seen to settle at once. The
-   * plan's bill settles at the same moment, so the two pages' start-ups last as long as each other.
+   * plan's total settles at the same moment, so the two pages' start-ups last as long as each other.
    */
   const SETTLED = 1200;
   const CHART = { count: 225, bar: 315, barStep: 70, rows: 390, rowStep: 60 };
@@ -94,27 +94,24 @@
     fill(root.querySelectorAll('.band-track span'), CHART.rows, CHART.rowStep, until(CHART.rows, CHART.rowStep));
   }
 
-  // ---------------------------------------------------------------- the start-up of the plan's bill
+  // ---------------------------------------------------------------- the start-up of the plan's total
   /*
-   * The lines come in one after another, their names first and then their figures; the rule under each fills to its
-   * share, the last of them landing at SETTLED; the double rule draws out from the middle and the total counts up,
-   * done at SETTLED too, as the summary's chart settles. So the plan's start-up ends 1.2 s after the tap.
+   * The figure lights up and counts up; the bar of where the money goes lights up from the left, part after part, as
+   * the summary's does; the key and the strip under it come in. The count and every part of the bar land together at
+   * SETTLED, as the summary's chart does, so the plan's start-up ends 1.2 s after the tap.
    */
-  const BILL = { lines: 60, lineStep: 45, rules: 300, ruleStep: 60, rule: 420, total: 495 };
-  function bill(root, format) {
+  const TOTAL = { words: 120, fig: 300, bar: 315, barStep: 70, keys: 420, strip: 480 };
+  function total(root, format) {
     if (!root) return;
-    const lines = Array.from(root.querySelectorAll('.bill-line'));
-    lines.forEach((line, i) => {
-      for (const w of line.querySelectorAll('.bl-name, .bl-pct, .chev')) play(w, fadeIn, { duration: 300, easing: 'ease', delay: BILL.lines + i * BILL.lineStep });
-      play(line.querySelector('.bl-val'), lightUp, { duration: 360, easing: 'ease', delay: BILL.lines + 40 + i * BILL.lineStep });
-    });
-    fill(root.querySelectorAll('.bl-rule span'), BILL.rules, BILL.ruleStep, until(BILL.rules, BILL.ruleStep));
-    for (const r of root.querySelectorAll('.bill-rule span')) play(r, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 350, easing: 'linear', delay: BILL.rule });
-    for (const w of root.querySelectorAll('.bill-total .lbl, .bill-total .unit')) play(w, fadeIn, { duration: 300, easing: 'ease', delay: BILL.rule });
-    const total = root.querySelector('.bill-fig');
-    play(total, lightUp, { duration: 390, easing: 'ease', delay: BILL.total });
-    countUp(total, format, BILL.total, SETTLED - BILL.total);
-    for (const w of root.querySelectorAll('.bill-per, .bill-swap')) play(w, fadeIn, { duration: 320, easing: 'ease', delay: BILL.total + 60 });
+    for (const w of root.querySelectorAll('.tt-lbl, .tt-head .unit')) play(w, fadeIn, { duration: 300, easing: 'ease', delay: TOTAL.words });
+    const fig = root.querySelector('.tt-fig');
+    play(fig, lightUp, { duration: 390, easing: 'ease', delay: TOTAL.fig });
+    countUp(fig, format, TOTAL.fig, SETTLED - TOTAL.fig);
+    play(root.querySelector('.tt-swap'), fadeIn, { duration: 300, easing: 'ease', delay: TOTAL.fig + 60 });
+    ignite(root.querySelectorAll('.tt-bar span'), TOTAL.bar, TOTAL.barStep, until(TOTAL.bar, TOTAL.barStep));
+    Array.from(root.querySelectorAll('.tt-keys > span')).forEach((k, i) => play(k, fadeIn, { duration: 300, easing: 'ease', delay: TOTAL.keys + i * 40 }));
+    for (const w of root.querySelectorAll('.tt-cell .lbl')) play(w, fadeIn, { duration: 300, easing: 'ease', delay: TOTAL.strip });
+    for (const v of root.querySelectorAll('.tt-val')) play(v, lightUp, { duration: 360, easing: 'ease', delay: TOTAL.strip + 40 });
   }
 
   // ---------------------------------------------------------------- pages
@@ -170,5 +167,5 @@
     Array.from(spans).forEach((s, i) => play(s, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: lasting(duration, i, 820), easing: LAND, delay: (delay || 0) + i * (step == null ? 90 : step) }));
   }
 
-  root.Motion = { at, bill, chart, countUp, pageIn, rise, navigate, glint, ring, roll, ignite, fill, still, SETTLED };
+  root.Motion = { at, total, chart, countUp, pageIn, rise, navigate, glint, ring, roll, ignite, fill, still, SETTLED };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -57,7 +57,7 @@
     // the plan
     'Your trips': 'Tus viajes', 'Rename or manage this trip': 'Renombrar o administrar este viaje', 'saved': 'guardado',
     'Trip total': 'Total del viaje', '{a} a person · {b} a day': '{a} por persona · {b} por día',
-    'Total': 'Total', 'Go to {name}: {amount}, {share} of the trip': 'Ir a {name}: {amount}, {share} del viaje',
+    'Where the money goes: {list}': 'A dónde va el dinero: {list}',
     'People': 'Personas', 'Days': 'Días', 'Currency': 'Moneda',
     'One person fewer': 'Una persona menos', 'One more person': 'Una persona más',
     'One day fewer': 'Un día menos', 'One more day': 'Un día más',

@@ -160,33 +160,40 @@
   }
 
   /*
-   * The total, as a bill: a line for each section with what it costs and its share of the trip, the rule under each
-   * line filled to that share, a double rule, then the total with a person's and a day's part of it. A line opens its
-   * section further down, so the bill is also the page's index.
+   * The total, read left to right like a headline: the figure and the other currency under it, a bar of where the
+   * money goes (the biggest sections in steps of grey, the rest together, as a subtotal's parts), then a person's and
+   * a day's part side by side.
    */
-  function renderBill(t) {
+  function renderTotal(t) {
     const h = home(), disp = dispCur(t), k = r.rate(h, disp);
     const total = r.totalHome * k, fig = money(total);
-    const lines = D.CATEGORIES.map((c) => {
-      const s = r.sections[c.id], v = s.home * k, name = esc(T(c.name));
-      const share = r.totalHome > 0 && isFinite(s.home) ? s.home / r.totalHome : 0;
-      const label = T('Go to {name}: {amount}, {share} of the trip', { name, amount: `${money(v)} ${esc(disp)}`, share: pct(share) });
-      return `<button class="bill-line" data-act="jump" data-sec="${c.id}" data-key="bill-${c.id}" aria-label="${label}">
-          <span class="bl-name">${name}</span><span class="bl-val" data-n="${isFinite(v) ? Math.round(v) : ''}">${money(v)}</span><span class="bl-pct">${pct(share)}</span>${icon('chevron', { cls: 'chev' })}
-          <span class="bl-rule" aria-hidden="true"><span style="width:${(Math.min(1, share) * 100).toFixed(2)}%"></span></span></button>`;
-    }).join('');
+    const n = (v) => `data-n="${isFinite(v) ? Math.round(v) : ''}"`;
     let swap = '';
     if (t.currency !== h) {
       const other = disp === h ? t.currency : h;
-      swap = `<button class="bill-swap" data-act="display" data-val="${disp === h ? 'trip' : 'home'}" aria-label="${T('Show totals in {cur}', { cur: esc(other) })}">≈ ${money(r.totalHome * r.rate(h, other))} ${esc(other)}${icon('swap')}</button>`;
+      swap = `<button class="tt-swap" data-act="display" data-val="${disp === h ? 'trip' : 'home'}" aria-label="${T('Show totals in {cur}', { cur: esc(other) })}">≈ ${money(r.totalHome * r.rate(h, other))} ${esc(other)}${icon('swap')}</button>`;
+    }
+    const all = D.CATEGORIES.map((c) => ({ name: T(c.name), v: r.sections[c.id].home })).filter((x) => x.v > 0 && isFinite(x.v)).sort((a, b) => b.v - a.v);
+    const sum = all.reduce((a, x) => a + x.v, 0);
+    let bar = '';
+    if (sum > 0) {
+      const shown = all.length > PART_GREYS.length ? all.slice(0, PART_GREYS.length - 1) : all;
+      const list = shown.map((x, i) => ({ ...x, c: PART_GREYS[i] }));
+      if (shown.length < all.length) list.push({ name: T('Other'), v: all.slice(shown.length).reduce((a, x) => a + x.v, 0), c: PART_OTHER });
+      const label = list.map((x) => `${x.name} ${pct(x.v / sum)}`).join(', ');
+      bar = `<div class="tt-bar" role="img" aria-label="${esc(T('Where the money goes: {list}', { list: label }))}">${list.map((x) => `<span style="flex:${x.v} 1 0;background:${x.c}"></span>`).join('')}</div>
+        <div class="tt-keys" aria-hidden="true">${list.map((x) => `<span><i style="background:${x.c}"></i>${esc(x.name)} ${pct(x.v / sum)}</span>`).join('')}</div>`;
     }
     return `
-      <section class="bill" aria-label="${T('Trip total')}">
-        <div class="bill-lines">${lines}</div>
-        <div class="bill-rule" aria-hidden="true"><span></span><span></span></div>
-        <div class="bill-total"><span class="lbl b">${T('Total')}</span><span class="bill-fig" data-n="${isFinite(total) ? Math.round(total) : ''}" style="--len:${fig.length}">${fig}</span><span class="unit">${esc(disp)}</span></div>
-        <div class="bill-per">${T('{a} a person · {b} a day', { a: money(r.perPerson * k), b: money(r.perDay * k) })}</div>
+      <section class="trip-total" aria-label="${T('Trip total')}">
+        <span class="tt-lbl">${T('Trip total')}</span>
+        <div class="tt-head"><span class="tt-fig" ${n(total)} style="--len:${fig.length}">${fig}</span><span class="unit">${esc(disp)}</span></div>
         ${swap}
+        ${bar}
+        <div class="tt-strip">
+          <div class="tt-cell"><span class="lbl">${T('A person')}</span><span class="tt-val" ${n(r.perPerson * k)}>${money(r.perPerson * k)}</span></div>
+          <div class="tt-cell"><span class="lbl">${T('A day')}</span><span class="tt-val" ${n(r.perDay * k)}>${money(r.perDay * k)}</span></div>
+        </div>
       </section>`;
   }
 
@@ -213,7 +220,7 @@
         <div class="head-acts">${backupBtn()}${roundBtn('data-act="new-trip"', 'plus', T('New trip'))}</div>
       </div>
       ${tripBar()}
-      ${renderBill(t)}
+      ${renderTotal(t)}
       <div class="levers">
         <div class="facts">
           ${factTile(t, 'people', T('People'), 1, 60, T('One person fewer'), T('One more person'))}
@@ -937,8 +944,8 @@
   }
 
   // ---------------------------------------------------------------- motion
-  /** The plan's bill starts up: its lines come in, their rules fill to each share and the total counts up. */
-  const bootHero = () => MO.bill($('#page-plan .bill'), money);
+  /** The plan's total starts up: the figure counts up, the bar of where the money goes lights up from the left. */
+  const bootHero = () => MO.total($('#page-plan .trip-total'), money);
   /** The summary's figure counts up, its bar lights up left to right and its rows fill. */
   const summaryIn = (root) => MO.chart(root, money);
   /** What a page does as it comes into view, after rising. */
@@ -1081,18 +1088,11 @@
       case 'display': {
         S.settings.display = el.dataset.val;
         S.save(); render();
-        const bill = $('#page-plan .bill');
+        const box = $('#page-plan .trip-total');
         MO.at(tap, () => {
-          MO.countUp($('.bill-fig', bill), money, 0, 700);
-          for (const v of $$('.bl-val', bill)) MO.countUp(v, money, 0, 700);
+          MO.countUp($('.tt-fig', box), money, 0, 700);
+          for (const v of $$('.tt-val', box)) MO.countUp(v, money, 0, 700);
         });
-        return;
-      }
-      case 'jump': {
-        // a line of the bill: down to its section
-        const sec = document.getElementById('sec-' + el.dataset.sec);
-        if (!sec) return;
-        sec.scrollIntoView({ behavior: MO.still() ? 'auto' : 'smooth', block: 'start' });
         return;
       }
       case 'per':

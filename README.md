@@ -220,17 +220,17 @@ Black and steps of grey for every surface, square edges, round icon buttons and 
 appears only where it means something, from one palette: the accent (clay, `#C18B68`) on a chosen switch and on the
 open trip's name, and one colour a category in the summary's bar.
 
-- **The plan's total** is a bill: a line for each section with what it costs and its share of the trip, the rule under
-  each line filled to that share, a double rule, then the total with a person's and a day's part of it. Tap a line to go
-  to its section, and "≈ 13,804 EUR" under the total to show every figure in the other currency. People, days and the
-  trip's currency sit together in one card under it, the things that change the total.
+- **The plan's total** reads left to right like a headline, with the other currency under it: tap "≈ 13,804 EUR" to
+  show every figure in that currency. Under it, a bar of where the money goes (the biggest sections in steps of grey,
+  the rest together as "Other") and a strip with a person's and a day's part. People, days and the trip's currency sit
+  together in one card below, the things that change the total.
 - **Switches** step from black to grey, cell by cell; a lit frame slides to the choice. Tap a word or swipe across.
 - **Subtotals** show what they are made of: the biggest parts in steps of grey, the rest together as "Other".
 - **The chart's colours:** clay, slate, sage, sand, rust and taupe, one a category and fixed. Only the chosen category
   shows its colour, so no two of them have to be told apart side by side, and each is also named in the list.
 
-The motion (`js/motion.js`) follows the car's lights. At start-up the bill's lines come in one after another, the
-rule under each fills to its share, the double rule draws out from the middle and the total counts up. Pages rise from the bottom while a light opens along the top and glides along the tab bar. A glint runs through a
+The motion (`js/motion.js`) follows the car's lights. At start-up the total counts up while the bar of where the
+money goes lights up from the left, part after part. Pages rise from the bottom while a light opens along the top and glides along the tab bar. A glint runs through a
 switch, a light runs once round a pressed round button, and charts light up from the left. The plan's start-up and the
 summary chart's both end 1.2 s after your finger touches the screen: the count's last figure, and every bar and row of
 the chart together. With "reduce motion" on, nothing moves.
