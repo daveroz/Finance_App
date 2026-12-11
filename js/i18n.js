@@ -95,21 +95,15 @@
 
     // the summary
     'Add a price and the ring fills in': 'Agrega un precio y el anillo se llena',
-    '{pct} · {amount} a person': '{pct} · {amount} por persona', 'No fees': 'Sin comisiones', ' (market)': ' (mercado)',
-    'Via dollars, 1 {cur} = {rate}, {home} at home': 'Con dólares, 1 {cur} = {rate}, {home} en casa',
-    'At {rate}, {home} at home': 'A {rate}, {home} en casa',
-    '{pct}% card fee, {home} at home': '{pct}% de comisión de tarjeta, {home} en casa',
-    'Cash in {cur}': 'Efectivo en {cur}', 'Card in {cur}': 'Tarjeta en {cur}',
+    '{pct} · {amount} a person': '{pct} · {amount} por persona', ' (market)': ' (mercado)',
     'Where the money goes on {name}': 'A dónde va la plata en {name}',
     "Donut chart of the trip's costs: {list}": 'Gráfico de dona con los gastos del viaje: {list}',
     'Tap a slice, or a category, to see just that part; tap it again for the whole trip. The ring runs clockwise from the top, flights first.':
       'Toca una porción, o una categoría, para ver solo esa parte; tócala de nuevo para ver todo el viaje. El anillo va en el sentido del reloj desde arriba, primero los vuelos.',
     'Each category gets its own colour on the ring.': 'Cada categoría tiene su propio color en el anillo.',
-    'By category': 'Por categoría', 'Per traveller': 'Por viajero', 'A person': 'Por persona', 'A day': 'Por día',
-    'for {days}': 'por {days}', 'for {people}': 'para {people}', "How you'll pay": 'Cómo vas a pagar',
+    'Per traveller': 'Por viajero', 'A person': 'Por persona', 'A day': 'Por día',
+    'for {days}': 'por {days}', 'for {people}': 'para {people}',
     'Nothing priced yet': 'Aún no hay precios',
-    "Card amounts in another currency include your bank's fee once they reach home.":
-      'Los montos con tarjeta en otra moneda incluyen la comisión de tu banco cuando llegan a casa.',
     'Buy about {amount} in cash before you go, or take it out there.': 'Compra unos {amount} en efectivo antes de irte, o sácalos allá.',
     "Take about {usd} in cash and change it there for the {amount} you'll spend.":
       'Lleva unos {usd} en efectivo y cámbialos allá por los {amount} que vas a gastar.',
@@ -227,13 +221,20 @@
     'Trip currency': 'Moneda del viaje', 'What you pay in there': 'En la que pagas allá', 'What totals add up in': 'En la que se suman los totales',
     'Search currencies': 'Buscar monedas', 'No currency by that name.': 'No hay una moneda con ese nombre.',
     'Trip': 'Viaje', 'Name': 'Nombre', 'Where to?': '¿A dónde?', 'Duplicate': 'Duplicar', 'Delete': 'Eliminar',
-    // the driver display, the sections' parts and the summary's bar
+    // the summary: what one more adds, the split, and the two lists
+    'What one more adds, and the money there': 'Lo que suma uno más, y el dinero allá', '{cur} · {what} in all': '{cur} · {what} en total',
+    'Paid before you go {a}, spent there {b}': 'Pagado antes de viajar {a}, gastado allá {b}',
+    'Spending money there': 'Dinero para gastar allá', '{amount} a person a day': '{amount} por persona al día',
+    '{a} a day for {people} · {b} for {days}': '{a} al día para {people} · {b} en {days}', '{b} for {days}': '{b} en {days}',
+    'Before you go': 'Antes de viajar', 'Booked from home': 'Reservado desde casa', "While you're there": 'Durante el viaje',
+    'Card, in {cur} · no fees': 'Tarjeta, en {cur} · sin comisiones', 'Cash, in {cur} · no fees': 'Efectivo, en {cur} · sin comisiones',
+    '{amount} a day': '{amount} al día', '{amount} a night': '{amount} por noche', '{amount} a person': '{amount} por persona',
+    'card, +{pct}% fee': 'tarjeta, +{pct}% de comisión', 'card, no fees': 'tarjeta, sin comisiones', 'cash, no fees': 'efectivo, sin comisiones',
+    'cash at {rate}': 'efectivo a {rate}', 'cash, via dollars': 'efectivo, con dólares',
+    // the plan's total, the sections' parts and the summary's bar
     'In {cur}': 'En {cur}', 'Show totals in {cur}': 'Mostrar los totales en {cur}', ' · market rate': ' · tasa del mercado',
     'Price in': 'Precio en', 'Paid by': 'Pago con', 'Other': 'Otros', 'Costs in this section: {list}': 'Gastos de esta sección: {list}',
-    'Show it': 'Mostrar', 'Whole trip': 'Todo el viaje', "Bar chart of the trip's costs: {list}": 'Gráfico de barras de los gastos del viaje: {list}',
     'Add a price and the bar fills in': 'Agrega un precio y la barra se llena',
-    'Tap a category to see its part of the bar.': 'Toca una categoría para ver su parte de la barra.',
-    'Each category gets its own colour on the bar.': 'Cada categoría tiene su propio color en la barra.',
     'Delete trip': 'Eliminar viaje', '{name} and all its costs will be gone from this device.': '{name} y todos sus gastos se borrarán de este dispositivo.',
     'Keep it': 'Conservarlo', 'Market rate': 'Tasa del mercado', 'The mid-market rate': 'La tasa media del mercado',
     ' (your own)': ' (la tuya)', 'By card': 'Con tarjeta', '+{pct} card fee': '+{pct} de comisión de tarjeta',

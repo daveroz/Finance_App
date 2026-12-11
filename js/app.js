@@ -3,11 +3,11 @@
  * the car's lights in its motion), drawn from the trip's state on every change and patched into place (js/morph.js).
  * Motion lives in js/motion.js and runs on the Web Animations API, so a redraw never cuts it short.
  *
- *   Plan     the driver display (the total, a person, a day, the other currency, nights), people, days and
- *            currency; the six sections, each paid in pesos or the trip's currency, by card or in cash, with its
- *            subtotal and what it is made of
- *   Summary  where the money goes: one bar, one colour a category (the chosen one lit), the categories as rows
- *            stepping from black to grey; the whole trip, a person or a day; how you'll pay
+ *   Plan     the total as a headline, with where the money goes, a person and a day; people, days and currency;
+ *            the six sections, each paid in pesos or the trip's currency, by card or in cash, with its subtotal and
+ *            what it is made of
+ *   Summary  what one more day and one more person would add; the split between before you go and while you're
+ *            there, and the money a person needs a day there; the sections in those two lists, and how each is paid
  *   Trips    every saved trip, with its own small bar; new, duplicate, delete, back up
  *   Rates    home currency, the trip's rate (live or your own), your bank's card fee, the cash rates, and where
  *            the rates come from
@@ -112,7 +112,7 @@
   const roundBtn = (attrs, ic, label, off) => `<button class="btn round" ${attrs} aria-label="${label}"${off ? ' disabled' : ''}>${icon(ic)}</button>`;
 
   // ---------------------------------------------------------------- state
-  const ui = { tab: 'plan', dialog: null, isolate: null, per: 'trip', scroll: {}, frame: null };
+  const ui = { tab: 'plan', dialog: null, scroll: {}, frame: null };
   const wideMQ = matchMedia('(min-width: 1180px)');
   let r = null; // the active trip, computed
 
@@ -376,49 +376,79 @@
   }
 
   // ---------------------------------------------------------------- the summary
-  // the chosen category is lit in its own colour; the rest dim to steps of grey, and the rows step from black to grey
-  const DIM = ['#4D4D4D', '#454545', '#3D3D3D', '#363636', '#303030', '#2B2B2B'];
-  const BANDS = ['#0D0D0D', '#141414', '#1A1A1A', '#212121', '#272727', '#2E2E2E'];
-  /** The chosen category: the one tapped, or else the first with a cost. */
-  function chosen() {
-    if (ui.isolate && catOf(ui.isolate)) return ui.isolate;
-    const first = D.CATEGORIES.find((c) => r.sections[c.id].home > 0);
-    return (first || D.CATEGORIES[0]).id;
+  /*
+   * One card: what one more day and one more person would add, first, as the headline; under it and quieter, the
+   * split between what's booked from home and what's spent there, and the money a person needs a day there. Then the
+   * sections in two lists, before you go and while you're there, each in the currency it's paid in.
+   */
+  // what a figure in the "while you're there" list is shown for
+  const PER = { flights: 'person', stays: 'night', food: 'day', transit: 'day', experiences: 'person', insurance: 'person' };
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+  /** What one more day, and one more person, would add to the total, in home currency. */
+  function oneMore(t) {
+    const more = (patch) => compute(Object.assign({}, t, patch)).totalHome - r.totalHome;
+    return { day: more({ days: t.days + 1 }), person: more({ people: t.people + 1 }) };
+  }
+
+  /** The trip's sections, split by the currency each is paid in: home's is booked before you go, the trip's there. */
+  function moneyPlan(t) {
+    const groups = [{ id: 'before', ids: [], cur: home() }, { id: 'there', ids: [], cur: t.currency }];
+    for (const c of D.CATEGORIES) groups[t.sections[c.id].currency === 'foreign' ? 1 : 0].ids.push(c.id);
+    for (const g of groups) {
+      g.home = g.ids.reduce((s, id) => s + r.sections[id].home, 0);
+      g.amount = g.ids.reduce((s, id) => s + r.sections[id].subtotal, 0); // in g.cur, every section of it being in it
+      g.share = r.totalHome > 0 ? g.home / r.totalHome : 0;
+    }
+    return { before: groups[0], there: groups[1] };
+  }
+
+  /** How a section is paid, in a few words: by card or in cash, and what that costs over the market. */
+  function paidHow(s) {
+    if (!s.foreign) return s.pay === 'cash' ? T('cash, no fees') : T('card, no fees');
+    if (s.pay === 'cash') return r.cash.route === 'usd' ? T('cash, via dollars') : T('cash at {rate}', { rate: `${rateText(s.cashRate)} ${esc(home())}${r.cash.set ? '' : T(' (market)')}` });
+    return s.fee > 0 ? T('card, +{pct}% fee', { pct: +(s.fee * 100).toFixed(2) }) : T('card, no fees');
+  }
+
+  function summaryRow(t, id, there) {
+    const s = r.sections[id];
+    let detail;
+    if (!(s.subtotal > 0)) detail = T('Nothing priced yet');
+    else if (!there) detail = s.pay === 'cash' ? T('Cash, in {cur} · no fees', { cur: esc(s.cur) }) : T('Card, in {cur} · no fees', { cur: esc(s.cur) });
+    else {
+      const per = PER[id], by = per === 'day' ? t.days : per === 'night' ? M.stayNights(t.sections.stays, t) : t.people;
+      const amount = `${money(s.subtotal / by)} ${esc(s.cur)}`;
+      const each = by > 0 ? (per === 'day' ? T('{amount} a day', { amount }) : per === 'night' ? T('{amount} a night', { amount }) : T('{amount} a person', { amount })) : '';
+      detail = each ? `${each} · ${paidHow(s)}` : cap(paidHow(s));
+    }
+    return `<div class="row"><div class="words"><div class="name">${esc(T(catOf(id).name))}</div><div class="detail">${detail}</div></div>
+        <span class="value${s.subtotal > 0 ? '' : ' zero'}">${price(s.subtotal, s.cur)} ${esc(s.cur)}</span></div>`;
   }
 
   function renderSummary(t, side) {
     const h = home(), disp = dispCur(t), k = r.rate(h, disp);
-    const div = ui.per === 'person' ? Math.max(1, t.people) : ui.per === 'day' ? Math.max(1, t.days) : 1;
-    const sel = chosen(), si = D.CATEGORIES.findIndex((c) => c.id === sel);
-    const total = (r.totalHome * k) / div;
-    const any = r.totalHome > 0;
-    const label = D.CATEGORIES.map((c, i) => `${T(c.name)} ${pct(r.shares[i].share)}`).join(', ');
-    const bar = D.CATEGORIES.map((c, i) => {
-      const v = r.sections[c.id].home;
-      return v > 0 ? `<span style="flex:${v} 1 0;background:${c.id === sel ? `var(--cat-${i})` : DIM[i]}"></span>` : '';
-    }).join('');
-    const selS = r.sections[sel];
-    const figure = any ? `
-        <div class="bar" role="img" aria-label="${T("Bar chart of the trip's costs: {list}", { list: esc(label) })}">${bar}</div>
-        <div class="bar-key"><i style="background:var(--cat-${si})" aria-hidden="true"></i><b>${esc(T(catOf(sel).name))}</b><span>${money((selS.home * k) / div)} · ${pct(r.shares[si].share)}</span></div>`
-      : `<p class="sum-empty">${T('Add a price and the bar fills in')}</p>`;
-    const bands = D.CATEGORIES.map((c, i) => {
-      const s = r.sections[c.id], sh = r.shares[i].share, on = c.id === sel;
-      return `<button class="band" data-act="isolate" data-cat="${c.id}" aria-pressed="${on}" style="background:${BANDS[i]}">
-          <span class="band-line"><span class="band-name">${esc(T(c.name))}</span><span class="band-val">${money((s.home * k) / div)}</span><span class="band-pct">${pct(sh)}</span></span>
-          <span class="band-track" aria-hidden="true"><span style="width:${(sh * 100).toFixed(2)}%;background:${on ? `var(--cat-${i})` : '#6B6B6B'}"></span></span>
-        </button>`;
-    }).join('');
-    const pays = r.payments.map((p) => {
-      const foreign = p.cur !== h;
-      const v = { cur: esc(p.cur), rate: `${rateText(p.cashRate)} ${esc(h)}${r.cash.set ? '' : T(' (market)')}`, home: `${money(p.home)} ${esc(h)}`, pct: +(p.fee * 100).toFixed(2) };
-      const fee = !foreign ? T('No fees') : p.pay === 'cash'
-        ? (p.via === 'usd' ? T('Via dollars, 1 {cur} = {rate}, {home} at home', v) : T('At {rate}, {home} at home', v))
-        : T('{pct}% card fee, {home} at home', v);
-      return `<div class="row">${icon(p.pay === 'cash' ? 'cash' : 'card', { cls: 'lead' })}
-        <div class="words"><div class="name">${p.pay === 'cash' ? T('Cash in {cur}', v) : T('Card in {cur}', v)}</div><div class="detail">${fee}</div></div>
-        <span class="value">${price(p.amount, p.cur)} ${esc(p.cur)}</span></div>`;
-    }).join('');
+    const n = (v) => `data-n="${isFinite(v) ? Math.round(v) : ''}"`;
+    const more = oneMore(t), plan = moneyPlan(t), { before, there } = plan, any = r.totalHome > 0;
+    const cell = (label, v, what) => `<div class="om-cell"><span class="lbl">${label}</span>
+          <span class="om-fig">+<span class="om-n" ${n(v * k)}>${money(v * k)}</span></span>
+          <span class="om-note">${T('{cur} · {what} in all', { cur: esc(disp), what })}</span></div>`;
+    const len = Math.max(money(more.day * k).length, money(more.person * k).length) + 1; // both figures at one size
+    // the split, in the currency the plan shows its total in: ≈ marks the part paid in another
+    const groups = [[before, T('Before you go'), 'before'], [there, T("While you're there"), 'there']].filter(([g]) => g.ids.length);
+    const bar = groups.filter(([g]) => g.home > 0).map(([g, , tone]) => `<span class="${tone}" style="flex:${g.home} 1 0"></span>`).join('');
+    const keys = groups.map(([g, name, tone]) => `<span class="sp-key"><i class="${tone}" aria-hidden="true"></i><span class="sp-name">${name}</span>
+          <span class="sp-val">${g.cur !== disp && g.home > 0 ? '≈ ' : ''}${money(g.home * k)} ${esc(disp)} · ${pct(g.share)}</span></span>`).join('');
+    const split = any ? `
+        <div class="sp-bar" role="img" aria-label="${T('Paid before you go {a}, spent there {b}', { a: pct(before.share), b: pct(there.share) })}">${bar}</div>
+        <div class="sp-keys">${keys}</div>` : `<p class="sp-empty">${T('Add a price and the bar fills in')}</p>`;
+    let spend = '';
+    if (there.amount > 0 && t.people > 0 && t.days > 0) {
+      const cur = esc(there.cur), a = `${money(there.amount / t.days)} ${cur}`, b = `${price(there.amount, there.cur)} ${cur}`, days = plural(t.days, 'day');
+      spend = `
+        <div class="sp-spend"><span class="sp-name">${T('Spending money there')}</span><b>${T('{amount} a person a day', { amount: `${money(there.amount / t.people / t.days)} ${cur}` })}</b></div>
+        <div class="sp-note">${t.people > 1 ? T('{a} a day for {people} · {b} for {days}', { a, people: t.people, b, days }) : T('{b} for {days}', { b, days })}</div>`;
+    }
+    const list = (g, there) => `<div class="card list">${g.ids.map((id) => summaryRow(t, id, there)).join('')}</div>`;
     const cashAbroad = r.payments.find((p) => p.pay === 'cash' && p.cur !== h);
     return `
       <div class="head">
@@ -429,23 +459,18 @@
         ${side ? '' : backupBtn()}
       </div>
       ${side ? '' : tripBar()}
-      <section class="card sum-card" aria-label="${T('Trip total')}">
-        <span class="lbl b">${T('Show it')}</span>
-        <div style="margin-top:10px">${seg([{ val: 'trip', label: T('Whole trip') }, { val: 'person', label: T('A person') }, { val: 'day', label: T('A day') }], ui.per, 'data-act="per"')}</div>
-        <div class="sum-fig"><span class="total" data-n="${isFinite(total) ? Math.round(total) : ''}">${money(total)}</span><span class="unit">${esc(disp)}</span></div>
-        ${figure}
+      <section class="card sum-card" aria-label="${T('What one more adds, and the money there')}">
+        <div class="om" style="--len:${len}">${cell(T('One more day'), more.day, plural(t.days + 1, 'day'))}${cell(T('One more person'), more.person, plural(t.people + 1, 'person'))}</div>
+        <div class="sp">${split}${spend}
+        </div>
       </section>
-      <h2 class="section sec-title">${T('By category')}</h2>
-      <div class="bands" style="--sel:${si}">${bands}<span class="lens" aria-hidden="true"></span></div>
-      <p class="hint">${any ? T('Tap a category to see its part of the bar.') : T('Each category gets its own colour on the bar.')}</p>
-      <h2 class="section sec-title">${T("How you'll pay")}</h2>
-      <div class="card list" style="margin-top:10px">${pays || `<div class="row"><div class="words"><div class="detail">${T('Nothing priced yet')}</div></div></div>`}</div>
-      <p class="hint">${cashHint(cashAbroad)}</p>`;
+      ${before.ids.length ? `<div class="sum-head"><h2 class="section">${T('Before you go')}</h2><span>${T('Booked from home')}</span></div>${list(before, false)}` : ''}
+      ${there.ids.length ? `<div class="sum-head"><h2 class="section">${T("While you're there")}</h2><span>${price(there.amount, there.cur)} ${esc(there.cur)}</span></div>${list(there, true)}` : ''}
+      ${cashAbroad ? `<p class="hint">${cashHint(cashAbroad)}</p>` : ''}`;
   }
 
-  /** Under "How you'll pay": how much cash to get, in the currency you buy it in. */
+  /** Under the list of what's spent there, when some of it is in cash: how much to get, in the currency you buy it in. */
   function cashHint(p) {
-    if (!p) return T("Card amounts in another currency include your bank's fee once they reach home.");
     const amount = `${price(p.amount, p.cur)} ${esc(p.cur)}`;
     if (p.via !== 'usd') return T('Buy about {amount} in cash before you go, or take it out there.', { amount });
     const usd = p.amount / r.cash.there; // at what a dollar gets there
@@ -946,8 +971,8 @@
   // ---------------------------------------------------------------- motion
   /** The plan's total starts up: the figure counts up, the bar of where the money goes lights up from the left. */
   const bootHero = () => MO.total($('#page-plan .trip-total'), money);
-  /** The summary's figure counts up, its bar lights up left to right and its rows fill. */
-  const summaryIn = (root) => MO.chart(root, money);
+  /** What one more day and one more person add count up, and the bar of before you go and while you're there lights up. */
+  const summaryIn = (root) => MO.summary(root, money);
   /** What a page does as it comes into view, after rising. */
   function arrive(tab) {
     if (tab === 'plan') bootHero();
@@ -1095,12 +1120,6 @@
         });
         return;
       }
-      case 'per':
-        if (ui.per === el.dataset.val) return;
-        ui.per = el.dataset.val;
-        render();
-        MO.at(tap, () => { for (const root of [$('#page-summary'), $('#side')]) MO.countUp($('.sum-fig .total', root), money, 0, 700); });
-        return;
       case 'set': {
         const obj = targetOf(el);
         if (!obj) return;
@@ -1192,11 +1211,6 @@
         t.rateMode = el.dataset.val;
         if (t.rateMode === 'manual' && !(t.manualRate > 0)) t.manualRate = roundTo(R.rate(t.currency, home()), home());
         changed();
-        return;
-      case 'isolate':
-        if (ui.isolate === el.dataset.cat && chosen() === el.dataset.cat) return;
-        ui.isolate = el.dataset.cat;
-        render();
         return;
       case 'open-trip':
         openOnPlan(el.dataset.id, tap);

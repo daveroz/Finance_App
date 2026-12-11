@@ -138,10 +138,11 @@ done, connecting says so and shows the two values to register.
 - **Trips:** the backups first, laid out as Monthwise's Settings: Google Drive (the Android app backs up on a
   schedule, below), then a backup file to save or restore from. Under them, your saved trips: as many as you like,
   duplicate one to compare versions. Trips are kept on the device (localStorage).
-- **Summary:** the total for the whole trip, a person or a day, over one bar of the trip's costs, one part a
-  category. The chosen category is lit in its own colour and the rest dim to grey; tap a category in the list below
-  to choose another. The list is the table view, with each category's amount and share. Each saved trip shows a small
-  bar of its own on its tile.
+- **Summary:** one card that starts with what one more day and one more person would add to the total. Under it,
+  quieter, the split between what's booked from home and what's spent there (a bar, with each part's amount and
+  share), and the money a person needs a day there, in the trip's currency. Below the card, the sections in two
+  lists, before you go and while you're there, each in the currency it's paid in, with how it's paid and, for what's
+  spent there, its part a day, a night or a person. Each saved trip shows a small bar of its own on its tile.
 - **Rates:** your home currency, the rate source and its age, the card fee, the trip's cash rates, and a manual rate
   for card payments when you already know the rate your bank gives.
 - **English or Spanish:** the planner speaks Spanish when the phone is set to Spanish (any region), and English
@@ -218,7 +219,7 @@ you will normally see. The Android app gets Wise's live rate.
 
 Black and steps of grey for every surface, square edges, round icon buttons and bold capitals for titles. Colour
 appears only where it means something, from one palette: the accent (clay, `#C18B68`) on a chosen switch and on the
-open trip's name, and one colour a category in the summary's bar.
+open trip's name, and one colour a category in each saved trip's small bar.
 
 - **The plan's total** reads left to right like a headline, with the other currency under it: tap "≈ 13,804 EUR" to
   show every figure in that currency. Under it, a bar of where the money goes (the biggest sections in steps of grey,
@@ -226,14 +227,16 @@ open trip's name, and one colour a category in the summary's bar.
   together in one card below, the things that change the total.
 - **Switches** step from black to grey, cell by cell; a lit frame slides to the choice. Tap a word or swipe across.
 - **Subtotals** show what they are made of: the biggest parts in steps of grey, the rest together as "Other".
-- **The chart's colours:** clay, slate, sage, sand, rust and taupe, one a category and fixed. Only the chosen category
-  shows its colour, so no two of them have to be told apart side by side, and each is also named in the list.
+- **The categories' colours:** clay, slate, sage, sand, rust and taupe, one a category and fixed, on each saved
+  trip's small bar.
 
 The motion (`js/motion.js`) follows the car's lights. At start-up the total counts up while the bar of where the
-money goes lights up from the left, part after part. Pages rise from the bottom while a light opens along the top and glides along the tab bar. A glint runs through a
-switch, a light runs once round a pressed round button, and charts light up from the left. The plan's start-up and the
-summary chart's both end 1.2 s after your finger touches the screen: the count's last figure, and every bar and row of
-the chart together. With "reduce motion" on, nothing moves.
+money goes lights up from the left, part after part; on the summary, what one more day and one more person would add
+count up while the bar of before you go and while you're there lights up. Pages rise from the bottom while a light
+opens along the top and glides along the tab bar. A glint runs through a switch, a light runs once round a pressed
+round button, and bars light up from the left. The plan's start-up and the summary's both end 1.2 s after your finger
+touches the screen: the counts' last figures and every part of the bar together. With "reduce motion" on, nothing
+moves.
 
 Buttons and switches answer with a light tick under the finger: in the app it is the phone's own touch feedback (the
 kind its keyboard gives), so it follows Settings, Sound and vibration, and needs no permission. A switch ticks only

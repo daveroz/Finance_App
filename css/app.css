@@ -262,28 +262,33 @@ button.st-explain:focus-visible { outline: 1.5px solid var(--accent); outline-of
 .keys i { width: 8px; height: 8px; flex: none; }
 
 /* ------------------------------------------------------------------ the summary */
-.sum-card { padding: 20px; }
-.sum-fig { margin-top: 18px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.sum-fig .total { font: 700 44px/1 var(--font); letter-spacing: -0.02em; color: var(--ink); white-space: nowrap; }
-.bar { margin-top: 18px; height: 24px; display: flex; gap: 2px; }
-.bar span { min-width: 4px; transform-origin: 0 50%; transition: background-color 520ms ease; }
-.bar-key { margin-top: 14px; display: flex; align-items: center; gap: 10px; font: 400 15px/1.3 var(--font); }
-.bar-key i { width: 10px; height: 10px; flex: none; transition: background-color 520ms ease; }
-.bar-key b { font-weight: 700; }
-.bar-key span { color: var(--soft); }
-.sum-empty { margin-top: 14px; font: 400 13px/1.45 var(--font); color: var(--label); }
-/* the categories as rows stepping from black to grey, each with its share; a frame slides to the chosen one */
-.bands { position: relative; margin-top: 10px; }
-.band { width: 100%; height: 49px; padding: 0 16px; border: 0; display: flex; flex-direction: column; justify-content: center; gap: 7px; text-align: left; color: var(--ink); }
-.band-line { width: 100%; display: flex; align-items: baseline; gap: 10px; font: 400 16px/1.1 var(--font); }
-.band-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.band[aria-pressed='true'] .band-name { font-weight: 700; }
-.band-val { font: 500 16px/1.1 var(--fig); }
-.band-pct { width: 36px; text-align: right; font-size: 14px; color: var(--soft); }
-.band-track { width: 100%; height: 3px; background: var(--edge); display: flex; }
-.band-track span { min-width: 3px; transform-origin: 0 50%; transition: background-color 520ms ease; }
-.lens { position: absolute; left: 0; right: 0; top: 0; height: 49px; border: 1px solid var(--soft); pointer-events: none;
-  transform: translateY(calc(var(--sel, 0) * 49px)); transition: transform 460ms var(--ease); }
+/* one card: what one more day and one more person add, first; then, quieter, the split and the money there */
+.sum-card { container-type: inline-size; }
+.om { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.om-cell { min-width: 0; padding: 16px 16px 14px; }
+.om-cell + .om-cell { border-left: 1px solid var(--div); }
+.om-cell .lbl { display: block; font-size: 10px; }
+/* as big as fits half the card, down from 22px, for as many characters as the figure has (--len) */
+.om-fig { display: block; margin-top: 6px; font: 700 22px/1.1 var(--font); font-size: min(22px, calc((50cqw - 33px) / (var(--len, 10) * 0.6)));
+  letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; }
+.om-note { display: block; margin-top: 4px; font: 400 12px/1.3 var(--font); color: var(--label); }
+.sp { padding: 14px 16px 16px; border-top: 1px solid var(--div); }
+.sp-bar { height: 6px; display: flex; gap: 2px; }
+.sp-bar span { min-width: 3px; transform-origin: 0 50%; }
+.sp-bar .before, .sp-key i.before { background: var(--soft); }
+.sp-bar .there, .sp-key i.there { background: #5A5A5A; }
+.sp-keys { margin-top: 10px; display: grid; gap: 6px; font: 400 13px/1.3 var(--font); color: var(--soft); }
+.sp-key { display: flex; align-items: center; gap: 8px; }
+.sp-key i { width: 8px; height: 8px; flex: none; }
+.sp-name { flex: 1; min-width: 0; }
+.sp-val { white-space: nowrap; }
+.sp-spend { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--div); display: flex; align-items: baseline; gap: 12px;
+  font: 400 13px/1.3 var(--font); color: var(--soft); }
+.sp-spend b { font-weight: 400; color: var(--ink); white-space: nowrap; }
+.sp-note { margin-top: 4px; text-align: right; font: 400 12px/1.35 var(--font); color: var(--label); }
+.sp-empty { font: 400 13px/1.45 var(--font); color: var(--label); }
+.sum-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 24px 0 10px; }
+.sum-head span { font: 400 13px/1.2 var(--font); color: var(--label); white-space: nowrap; }
 .sec-title { padding: 24px 0 0; }
 
 /* ------------------------------------------------------------------ trips */
@@ -384,7 +389,7 @@ button.st-explain:focus-visible { outline: 1.5px solid var(--accent); outline-of
 @media (min-width: 1180px) { .tabbar .glide { width: 33.333%; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .seg-pill, .seg button, .chip, .strip-frame, .lens, .bar span, .band-track span, .tabbar button { transition: none; }
+  .seg-pill, .seg button, .chip, .strip-frame, .tabbar button { transition: none; }
   .pill.working .icon { animation: none; }
 }
 @media print {

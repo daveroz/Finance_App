@@ -77,28 +77,32 @@
     });
   }
 
-  // ---------------------------------------------------------------- the summary's chart
+  // ---------------------------------------------------------------- the summary's start-up
   /*
-   * Its figure counts up, its bar lights up left to right and its category rows fill, one after another. Each starts
-   * when its own `CHART` time comes, and all of them land together at SETTLED after the tap: the figure's last count,
-   * every part of the bar and every row, whatever their number, so the whole chart is seen to settle at once. The
-   * plan's total settles at the same moment, so the two pages' start-ups last as long as each other.
+   * What one more day and one more person would add light up and count up; the bar of before you go and while you're
+   * there lights up from the left, part after part; its key and the money there come in. Each starts when its own
+   * `SUM` time comes, and the counts and every part of the bar land together at SETTLED after the tap, so the page is
+   * seen to settle at once. The plan's total settles at the same moment, so the two pages' start-ups last as long as
+   * each other.
    */
   const SETTLED = 1200;
-  const CHART = { count: 225, bar: 315, barStep: 70, rows: 390, rowStep: 60 };
+  const SUM = { words: 120, count: 225, bar: 315, barStep: 70, keys: 420, spend: 480 };
   const until = (start, step) => (i) => SETTLED - start - i * step; // the duration that ends piece i at SETTLED
-  function chart(root, format) {
+  function summary(root, format) {
     if (!root) return;
-    countUp(root.querySelector('.sum-fig .total'), format, CHART.count, SETTLED - CHART.count);
-    ignite(root.querySelectorAll('.bar span'), CHART.bar, CHART.barStep, until(CHART.bar, CHART.barStep));
-    fill(root.querySelectorAll('.band-track span'), CHART.rows, CHART.rowStep, until(CHART.rows, CHART.rowStep));
+    for (const w of root.querySelectorAll('.om-cell .lbl, .om-note')) play(w, fadeIn, { duration: 300, easing: 'ease', delay: SUM.words });
+    for (const f of root.querySelectorAll('.om-fig')) play(f, lightUp, { duration: 390, easing: 'ease', delay: SUM.count });
+    for (const f of root.querySelectorAll('.om-n')) countUp(f, format, SUM.count, SETTLED - SUM.count);
+    ignite(root.querySelectorAll('.sp-bar span'), SUM.bar, SUM.barStep, until(SUM.bar, SUM.barStep));
+    Array.from(root.querySelectorAll('.sp-key')).forEach((k, i) => play(k, fadeIn, { duration: 300, easing: 'ease', delay: SUM.keys + i * 40 }));
+    for (const s of root.querySelectorAll('.sp-spend, .sp-note')) play(s, fadeIn, { duration: 300, easing: 'ease', delay: SUM.spend });
   }
 
   // ---------------------------------------------------------------- the start-up of the plan's total
   /*
    * The figure lights up and counts up; the bar of where the money goes lights up from the left, part after part, as
    * the summary's does; the key and the strip under it come in. The count and every part of the bar land together at
-   * SETTLED, as the summary's chart does, so the plan's start-up ends 1.2 s after the tap.
+   * SETTLED, as the summary's do, so the plan's start-up ends 1.2 s after the tap.
    */
   const TOTAL = { words: 120, fig: 300, bar: 315, barStep: 70, keys: 420, strip: 480 };
   function total(root, format) {
@@ -167,5 +171,5 @@
     Array.from(spans).forEach((s, i) => play(s, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: lasting(duration, i, 820), easing: LAND, delay: (delay || 0) + i * (step == null ? 90 : step) }));
   }
 
-  root.Motion = { at, total, chart, countUp, pageIn, rise, navigate, glint, ring, roll, ignite, fill, still, SETTLED };
+  root.Motion = { at, total, summary, countUp, pageIn, rise, navigate, glint, ring, roll, ignite, fill, still, SETTLED };
 })(typeof window !== 'undefined' ? window : globalThis);
