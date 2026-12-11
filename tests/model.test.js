@@ -93,16 +93,29 @@ test('stays: the price a night follows the number of people, as a listing does',
   const t = workbookTrip(); // 3 people, 14 nights, Airbnb at 900,000 a night for 3
   const nights = (trip) => M.compute(trip, settings, rate).sections.stays.rows.find((r) => r.key === 'nights');
   assert.deepEqual([nights(t).unit, nights(t).est], [900000, false]);
-  // only the price for 3 typed: 4 people is an estimate at the same price, until it's typed
-  assert.deepEqual([nights({ ...t, people: 4 }).unit, nights({ ...t, people: 4 }).est], [900000, true]);
+  // only the price for 3 typed: other numbers go the way most hosts charge, the price covers 2 guests and each guest
+  // past them adds 10% of it. 4 people pay 1.2 / 1.1 of the price for 3, 2 people and 1 person 1 / 1.1 of it
+  close(nights({ ...t, people: 4 }).unit, 900000 * 1.2 / 1.1);
+  assert.equal(nights({ ...t, people: 4 }).est, true);
+  close(M.nightlyFor(t.sections.stays, 2).price, 900000 / 1.1);
+  close(M.nightlyFor(t.sections.stays, 1).price, 900000 / 1.1);
+  // one price for 2: a third person adds 10%, a fourth 20%; one person pays the same as two
+  const two = { byPeople: { 2: 500000 } };
+  assert.deepEqual([3, 4, 1].map((n) => Math.round(M.nightlyFor(two, n).price)), [550000, 600000, 500000]);
+  // one more person, with one price typed, now costs a guest's charge every night, with the guest fee and taxes on it
+  const extra = M.compute({ ...t, people: 4 }, settings, rate).sections.stays.subtotal - M.compute(t, settings, rate).sections.stays.subtotal;
+  close(extra, 900000 * (0.1 / 1.1) * 14 * (1 + 0.142 + 0.08));
   t.sections.stays.byPeople[4] = 1100000;
   const four = { ...t, people: 4 };
   assert.deepEqual([nights(four).unit, nights(four).est], [1100000, false]);
   assert.equal(nights(four).amount, 1100000 * 14);
-  // past the largest typed, the last step again; under the smallest, its price; between two, the line between them
+  // past the largest of two typed, their step again; between two, the line between them; under the smallest, the
+  // hosts' charge from it
   assert.equal(M.nightlyFor(t.sections.stays, 6).price, 1500000);
-  assert.equal(M.nightlyFor(t.sections.stays, 1).price, 900000);
   assert.equal(M.nightlyFor({ byPeople: { 2: 800000, 5: 1100000 } }, 3).price, 900000);
+  close(M.nightlyFor(t.sections.stays, 2).price, 900000 / 1.1);
+  // two typed at the same price: the listing doesn't charge for guests, and more people stay at that price
+  assert.equal(M.nightlyFor({ byPeople: { 2: 600000, 4: 600000 } }, 6).price, 600000);
   // the cleaning estimate keeps to the listing's own price, for the fewest people typed
   const cleaning = M.compute(four, settings, rate).sections.stays.rows.find((r) => r.key === 'cleaning');
   assert.equal(cleaning.amount, 900000 * 0.4);

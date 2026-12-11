@@ -124,9 +124,10 @@
   /**
    * The price a night for so many people. A listing's price a night changes with the number of guests searched for
    * (Airbnb's does; rooms elsewhere are priced for their guests too), so a stay keeps the price typed for each
-   * number of people (byPeople). For a number not typed, an estimate from the typed ones: between two of them, the
-   * line between; past the largest, its last step again (or its price, with only one); under the smallest, the
-   * smallest's price. With none typed, the one price a night (nightly, as older trips had it) is for any number.
+   * number of people (byPeople). For a number not typed, an estimate: between two typed prices, the line between
+   * them; past the largest of two or more, their last step again. Otherwise (one price typed, or fewer people than
+   * the smallest typed) the way most hosts charge (D.GUESTS): the price covers 2 guests and each guest past them adds
+   * 10% of it. With none typed, the one price a night (nightly, as older trips had it) is for any number.
    * `base` is the listing's own price, for the fewest people typed: what its cleaning estimate goes by.
    */
   function nightlyFor(sec, people) {
@@ -136,14 +137,21 @@
     const lo = known[0], hi = known[known.length - 1], base = lo[1];
     const hit = known.find(([n]) => n === people);
     if (hit) return { price: hit[1], est: false, typed: true, base };
-    if (people < lo[0]) return { price: lo[1], est: true, typed: false, base };
+    // the usual host's charge, from a typed price: what n people pay against what the typed number pays
+    const rule = ([n0, v0]) => v0 * guestFactor(people) / guestFactor(n0);
+    if (people < lo[0]) return { price: rule(lo), est: true, typed: false, base };
     if (people > hi[0]) {
-      if (known.length < 2) return { price: hi[1], est: true, typed: false, base };
+      if (known.length < 2) return { price: rule(hi), est: true, typed: false, base };
       const a = known[known.length - 2], step = (hi[1] - a[1]) / (hi[0] - a[0]);
       return { price: Math.max(0, hi[1] + step * (people - hi[0])), est: true, typed: false, base };
     }
     const i = known.findIndex(([n]) => n > people), a = known[i - 1], b = known[i];
     return { price: a[1] + (b[1] - a[1]) * (people - a[0]) / (b[0] - a[0]), est: true, typed: false, base };
+  }
+
+  /** What a stay costs for n people against its price for the guests it covers: 1, plus 10% for each guest past 2. */
+  function guestFactor(n) {
+    return 1 + D.GUESTS.share * Math.max(0, n - D.GUESTS.included);
   }
 
   /** Rows of the stays section: nights, cleaning (once), the platform's guest fee, and taxes. */

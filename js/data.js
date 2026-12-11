@@ -118,6 +118,15 @@
       guestNote: "A room's price depends on how many people stay in it; more can mean a bigger room" },
   };
 
+  /**
+   * How a price a night usually grows with the guests, for a number of people with no price typed. A host sets how many
+   * guests the price covers, most often 2, and a charge a night for each guest past them. About a third of Airbnb
+   * listings charge one (half of those sleeping 3 or more), mostly $25 a guest a night or less: about 10% of a night
+   * (BnB Facts on ~192,000 US listings; PriceLabs and Hospitable's guides). Rooms elsewhere follow the same line:
+   * priced for 2, more for a third person.
+   */
+  const GUESTS = { included: 2, share: 0.1 };
+
   // the bank's fee on card payments abroad, in %. Cash has no fee setting: each trip keeps the exchange houses' rates
   const DEFAULT_SETTINGS = { home: 'COP', cardFee: 2 };
 
@@ -173,7 +182,7 @@
     };
   }
 
-  root.TripData = { CATEGORIES, LAMPS, CURRENCIES, CURRENCY, SEED_RATES, AIRLINES, AIRLINE, STAYS,
+  root.TripData = { CATEGORIES, LAMPS, CURRENCIES, CURRENCY, SEED_RATES, AIRLINES, AIRLINE, STAYS, GUESTS,
     DEFAULT_SETTINGS, sampleTrip, blankTrip, item, uid };
   if (typeof module !== 'undefined') module.exports = root.TripData;
 })(typeof window !== 'undefined' ? window : globalThis);

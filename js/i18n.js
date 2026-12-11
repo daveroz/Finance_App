@@ -205,8 +205,8 @@
     'Each way × {legs} × {people}': 'Por trayecto × {legs} × {people}', 'No bag fees': 'Sin costos de maletas',
     'Price a night, for {people}': 'Precio por noche, para {people}', 'For {people}': 'Para {people}',
     'For other numbers of people': 'Para otro número de personas',
-    "Type the price for each number of people you look up: the plan uses the one for the trip's people, and estimates the others from them.":
-      'Escribe el precio para cada número de personas que consultes: el plan usa el del número de personas del viaje y estima los demás a partir de ellos.',
+    "The plan uses the price for the trip's people. For other numbers it estimates the way most hosts charge: the price covers {n} guests, and each guest past them adds about {pct} of a night. Type the prices you see to replace the estimates; with two typed, it follows the step between them.":
+      'El plan usa el precio para las personas del viaje. Para otros números lo estima como cobran la mayoría de los anfitriones: el precio cubre {n} huéspedes y cada huésped de más suma cerca del {pct} de una noche. Escribe los precios que veas para reemplazar las estimaciones; con dos escritos, sigue la diferencia entre ellos.',
     "Airbnb's price a night changes with the number of guests you search for": 'El precio por noche de Airbnb cambia con el número de huéspedes que buscas',
     'Rooms are priced for the guests you search for; more people can mean a dearer room': 'Las habitaciones tienen precio según los huéspedes que buscas; más personas pueden significar una habitación más cara',
     "A room's price depends on how many people stay in it; more can mean a bigger room": 'El precio de una habitación depende de cuántas personas se quedan; más personas pueden significar una habitación más grande',
