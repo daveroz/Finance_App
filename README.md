@@ -215,8 +215,26 @@ cash rate = the exchange house's rate for 1 of the trip's currency, or, via doll
   Taxes apply to nights plus cleaning. Each figure can be overridden. Airbnb has no guest fee since it moved its fee
   to the hosts (15.5%, already in the price they show; from October 2025, the last listings by October 2026). US
   listings' cleaning fees average $161 a stay against nights of $250 to $330, southern Europe's less: 40% of a night
-  is the middle. Taxes vary most with the destination: US lodging taxes average 15.5%, while EU prices shown to EU
-  visitors already include VAT and leave only the city tax.
+  is the middle.
+
+  Taxes go by the destination first, the trip's currency standing for it (`STAY_TAXES` in `js/data.js`): a rate on
+  nights and cleaning for what the shown price leaves out, and a city tax a person a night. The platform's rate above
+  is for a currency the table doesn't list (BRL, THB, AED and others, where the sources disagree).
+
+  | Trip currency | Taxes added | City tax, a person a night |
+  |---------------|-------------|----------------------------|
+  | USD | 15% (US lodging taxes average 15.5%) | |
+  | CAD | 16% (GST or HST and a city accommodation tax) | |
+  | MXN | 19.5% (16% VAT and a state lodging tax) | |
+  | PAB · CRC · GTQ · DOP | 10% · 13% · 22% · 28% | |
+  | EUR · CHF · CZK | none (VAT is in the price) | about €4 · CHF 3 · 50 CZK |
+  | GBP · Nordic · PLN · RON · BGN · AUD · NZD | none (VAT or GST is in the price) | |
+  | HUF · TRY | 4% (Budapest) · 2% | |
+  | JPY | none (consumption tax is in the price) | about ¥200 |
+  | SGD | 19.9% (10% service charge and 9% GST) | |
+  | COP · PEN · CLP · ARS · UYU | 19% · 18% · 19% · 21% · 10% for residents; none for visitors from abroad | |
+
+  A visitor is anyone whose home currency isn't the trip's. Type the rate or the city tax you see to replace them.
 
 ## Rates
 

@@ -70,6 +70,7 @@ test('a manual rate replaces the market rate between the trip currency and home'
 
 test('stays: nights, Airbnb cleaning once and taxes on nights + cleaning, a guest fee only when typed', () => {
   const t = workbookTrip();
+  t.currency = 'BRL'; // a destination STAY_TAXES doesn't list: each platform's own tax estimate
   const rows = M.compute(t, settings, rate).sections.stays.rows;
   const by = Object.fromEntries(rows.map((r) => [r.key, r]));
   assert.equal(by.nights.amount, 900000 * 14);
@@ -94,6 +95,7 @@ test('stays: nights, Airbnb cleaning once and taxes on nights + cleaning, a gues
 
 test('stays: the price a night follows the number of people, as a listing does', () => {
   const t = workbookTrip(); // 3 people, 14 nights, Airbnb at 900,000 a night for 3
+  t.currency = 'BRL'; // Airbnb's own 8% taxes, no city tax
   const nights = (trip) => M.compute(trip, settings, rate).sections.stays.rows.find((r) => r.key === 'nights');
   assert.deepEqual([nights(t).unit, nights(t).est], [900000, false]);
   // only the price for 3 typed: other numbers go the way most hosts charge, the price covers 2 guests and each guest
@@ -128,6 +130,28 @@ test('stays: the price a night follows the number of people, as a listing does',
   // a trip from before keeps its one price for any number of people
   const old = { ...t, sections: { ...t.sections, stays: { ...t.sections.stays, byPeople: undefined, nightly: 700000 } }, people: 5 };
   assert.deepEqual([nights(old).unit, nights(old).est], [700000, false]);
+});
+
+test("stay taxes follow the destination, from the trip's currency", () => {
+  const t = workbookTrip(); // euros: 3 people, 14 nights, the stay paid in pesos (900,000 a night, cleaning 360,000)
+  const taxes = (trip, home) => M.compute(trip, { ...settings, home: home || 'COP' }, rate).sections.stays.rows.find((r) => r.key === 'taxes');
+  // Europe: VAT is in the price, a city tax of about €4 a person a night, in the stay's pesos
+  const eu = taxes(t);
+  assert.equal(eu.pct, 0);
+  close(eu.cityEach, 4 * rate('EUR', 'COP'));
+  close(eu.amount, 4 * rate('EUR', 'COP') * 3 * 14);
+  assert.equal(eu.est, true);
+  // the same for a hotel: the destination's taxes, not the platform's
+  close(taxes({ ...t, sections: { ...t.sections, stays: { ...t.sections.stays, platform: 'hotel' } } }).amount, 4 * rate('EUR', 'COP') * 3 * 14);
+  // the US: 15% on nights and cleaning, no city tax
+  close(taxes({ ...t, currency: 'USD' }).amount, (12600000 + 360000) * 0.15);
+  // Colombia: 19% VAT for a resident, none for a visitor from abroad
+  close(taxes({ ...t, currency: 'COP' }).amount, (12600000 + 360000) * 0.19);
+  assert.equal(taxes({ ...t, currency: 'COP' }, 'USD').amount, 0);
+  // what's typed replaces the estimate: a rate, and a city tax of 0 where there is none
+  const typed = taxes({ ...t, sections: { ...t.sections, stays: { ...t.sections.stays, tax: 10, cityTaxNight: 0 } } });
+  close(typed.amount, (12600000 + 360000) * 0.1);
+  assert.equal(typed.est, false);
 });
 
 test('airline estimates: seats per take-off, bags per direction, cabin bag only where charged', () => {

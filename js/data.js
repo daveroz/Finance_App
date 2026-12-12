@@ -102,6 +102,7 @@
   /**
    * What each kind of stay adds to the nights. Cleaning is charged once per stay, as a share of one night's price;
    * the service fee and taxes are percentages of nights + cleaning. All of them can be replaced by the real figure.
+   * Taxes go by the destination first (STAY_TAXES); these are for a destination it doesn't list.
    *  - Airbnb: hosts' cleaning fees run about 40% of a night (US listings average $161 a stay against nights of
    *    $250 to $330; southern Europe's are lower). No guest fee: Airbnb moved its fee to the hosts (15.5%, in the
    *    price they show) from October 2025, the last listings by October 2026. Occupancy taxes Airbnb collects
@@ -122,6 +123,47 @@
     hotel: { name: 'Hotel', cleaning: 0, service: 0, tax: 12,
       cleaningNote: 'Housekeeping is included', serviceNote: 'No service fee', taxNote: 'VAT, sales and city taxes at the desk',
       guestNote: "A room's price depends on how many people stay in it; more can mean a bigger room" },
+  };
+
+  /**
+   * What a stay's destination adds to the price shown, the trip's currency standing for the destination: a rate on
+   * nights + cleaning (taxes left out of the price) and a city tax a person a night, in that currency. `visitors` is
+   * the rate for visitors from abroad (a trip in a currency that isn't the home one) where they pay less. A currency
+   * not listed keeps each platform's own estimate (STAYS). From the sources, December 2026:
+   *  - USD: US lodging taxes average 15.5% (U.S. Travel's 2025 tax study); Ecuador's VAT is 15%.
+   *  - Europe: prices shown include VAT; cities add a tax a person a night (Prague about €2, Lisbon €4, Rome €4 to
+   *    €10, Paris and Barcelona about €8 for a 4-star) or a share of the room (Vienna 5%, Amsterdam 12.5%).
+   *  - CAD: GST or HST plus a city accommodation tax (Toronto 6%, Alberta's levy 6%). MXN: 16% VAT plus a state
+   *    lodging tax of 3% to 6% (Mexico City 3.5%). JPY: consumption tax is in the price; cities add ¥100 to ¥1,000 a
+   *    person a night. SGD: rates come before the 10% service charge and 9% GST.
+   *  - Colombia charges no VAT on stays to non-residents, Peru no IGV to non-resident tourists, Chile no VAT to
+   *    foreign tourists paying in dollars; Argentina and Uruguay give it back to foreign tourists paying by card.
+   */
+  const STAY_TAXES = {
+    USD: { pct: 15, note: 'Lodging taxes in the US average 15.5%' },
+    PAB: { pct: 10, note: "Panama's 10% tourism tax" },
+    CAD: { pct: 16, note: 'GST or HST and a city accommodation tax, about 16%' },
+    MXN: { pct: 19.5, note: '16% VAT and a state lodging tax of 3% to 6%' },
+    EUR: { pct: 0, city: 4, note: 'VAT is in the price; cities add a tax a person a night, about €2 to €10' },
+    CHF: { pct: 0, city: 3, note: 'VAT is in the price; towns add a tax a person a night, about CHF 3' },
+    GBP: { pct: 0, note: 'VAT is in the price' }, SEK: { pct: 0, note: 'VAT is in the price' },
+    NOK: { pct: 0, note: 'VAT is in the price' }, DKK: { pct: 0, note: 'VAT is in the price' },
+    ISK: { pct: 0, note: 'VAT is in the price' }, PLN: { pct: 0, note: 'VAT is in the price' },
+    RON: { pct: 0, note: 'VAT is in the price' }, BGN: { pct: 0, note: 'VAT is in the price' },
+    CZK: { pct: 0, city: 50, note: 'VAT is in the price; Prague adds 50 CZK a person a night' },
+    HUF: { pct: 4, note: "VAT is in the price; Budapest's tourist tax is 4%" },
+    TRY: { pct: 2, note: 'VAT is in the price; a 2% accommodation tax is added' },
+    JPY: { pct: 0, city: 200, note: 'Consumption tax is in the price; cities add ¥100 to ¥1,000 a person a night' },
+    AUD: { pct: 0, note: 'GST is in the price' }, NZD: { pct: 0, note: 'GST is in the price' },
+    SGD: { pct: 19.9, note: 'Rates come before the 10% service charge and 9% GST' },
+    COP: { pct: 19, visitors: 0, note: '19% VAT, charged to residents', visitorNote: 'No VAT for visitors from abroad' },
+    PEN: { pct: 18, visitors: 0, note: '18% IGV, charged to residents', visitorNote: 'No IGV for tourists from abroad' },
+    CLP: { pct: 19, visitors: 0, note: '19% VAT, charged to residents', visitorNote: 'No VAT for tourists from abroad paying in dollars' },
+    ARS: { pct: 21, visitors: 0, note: '21% VAT, charged to residents', visitorNote: 'Tourists from abroad paying by card get the VAT back' },
+    UYU: { pct: 10, visitors: 0, note: '10% VAT, charged to residents', visitorNote: 'Tourists from abroad paying by card get the VAT back' },
+    DOP: { pct: 28, note: '18% ITBIS and the 10% service charge' },
+    CRC: { pct: 13, note: "Costa Rica's 13% VAT" },
+    GTQ: { pct: 22, note: '12% VAT and the 10% tourism tax' },
   };
 
   /**
@@ -152,7 +194,7 @@
           seat: 'standard', bags: 1, cabin: false, seatPrice: null, bagPrice: null, cabinPrice: null,
           items: [item(L('Tickets'), 5500000, 'person', 'once')] },
         stays: { currency: 'local', pay: 'card', platform: 'airbnb', nightly: 0, byPeople: { 3: 900000 }, nights: null,
-          cleaning: null, service: null, tax: null, cityTax: 0, items: [] },
+          cleaning: null, service: null, tax: null, cityTaxNight: null, items: [] },
         food: { currency: 'foreign', pay: 'card', service: 10, items: [
           item(L('Breakfast'), 15, 'person', 'night'), item(L('Lunch'), 30, 'person', 'night'),
           item(L('Coffee and snacks'), 7.5, 'person', 'night'), item(L('Dinner'), 30, 'person', 'day')] },
@@ -178,7 +220,7 @@
           seat: 'none', bags: 1, cabin: false, seatPrice: null, bagPrice: null, cabinPrice: null,
           items: [item(L('Tickets'), 0, 'person', 'once')] },
         stays: { currency: 'foreign', pay: 'card', platform: 'airbnb', nightly: 0, byPeople: {}, nights: null,
-          cleaning: null, service: null, tax: null, cityTax: 0, items: [] },
+          cleaning: null, service: null, tax: null, cityTaxNight: null, items: [] },
         food: { currency: 'foreign', pay: 'card', service: 10, items: [
           item(L('Breakfast'), 0, 'person', 'night'), item(L('Lunch'), 0, 'person', 'night'), item(L('Dinner'), 0, 'person', 'day')] },
         transit: { currency: 'foreign', pay: 'cash', items: [item(L('Airport transfers'), 0, 'person', 'once', 2)] },
@@ -188,7 +230,7 @@
     };
   }
 
-  root.TripData = { CATEGORIES, LAMPS, CURRENCIES, CURRENCY, SEED_RATES, AIRLINES, AIRLINE, STAYS, GUESTS,
+  root.TripData = { CATEGORIES, LAMPS, CURRENCIES, CURRENCY, SEED_RATES, AIRLINES, AIRLINE, STAYS, STAY_TAXES, GUESTS,
     DEFAULT_SETTINGS, sampleTrip, blankTrip, item, uid };
   if (typeof module !== 'undefined') module.exports = root.TripData;
 })(typeof window !== 'undefined' ? window : globalThis);

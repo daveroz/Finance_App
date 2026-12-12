@@ -154,8 +154,22 @@
     return 1 + D.GUESTS.share * Math.max(0, n - D.GUESTS.included);
   }
 
+  /**
+   * The taxes a stay's destination adds, estimated from the trip's currency (D.STAY_TAXES): a rate on nights and
+   * cleaning, a city tax a person a night (in cur) and what they are. Visitors from abroad, on a trip in a currency
+   * that isn't the home one, pay the visitors' rate where there is one. An unlisted currency keeps the platform's.
+   */
+  function stayTax(sec, trip, settings, cur, rate) {
+    const p = D.STAYS[sec.platform] || D.STAYS.airbnb;
+    const d = D.STAY_TAXES[trip.currency];
+    if (!d) return { pct: p.tax, city: 0, note: p.taxNote, dest: false };
+    const visitor = !!(settings && settings.home) && trip.currency !== settings.home && d.visitors != null;
+    const city = d.city && rate ? d.city * (trip.currency === cur ? 1 : rate(trip.currency, cur)) : 0;
+    return { pct: visitor ? d.visitors : d.pct, city, note: visitor ? d.visitorNote : d.note, dest: true };
+  }
+
   /** Rows of the stays section: nights, cleaning (once), the platform's guest fee, and taxes. */
-  function stayRows(sec, trip) {
+  function stayRows(sec, trip, settings, cur, rate) {
     const p = D.STAYS[sec.platform] || D.STAYS.airbnb;
     const nights = stayNights(sec, trip);
     const people = Math.max(0, trip.people || 0);
@@ -164,17 +178,20 @@
     // a host's cleaning fee doesn't change with the guests: the estimate goes by the listing's own price
     const cleaning = sec.cleaning != null ? Math.max(0, sec.cleaning) : nights > 0 ? night.base * p.cleaning : 0;
     const servicePct = sec.service != null ? sec.service : p.service;
-    const taxPct = sec.tax != null ? sec.tax : p.tax;
+    const tax = stayTax(sec, trip, settings, cur, rate);
+    const taxPct = sec.tax != null ? sec.tax : tax.pct;
+    const cityEach = sec.cityTaxNight != null ? Math.max(0, num(sec.cityTaxNight)) : tax.city;
     const base = stay + cleaning;
     const service = base * servicePct / 100;
-    const cityTax = Math.max(0, num(sec.cityTax)) * Math.max(0, trip.people || 0) * nights;
+    const cityTax = cityEach * Math.max(0, trip.people || 0) * nights;
     const taxes = base * taxPct / 100 + cityTax;
     const rows = [
       { key: 'nights', kind: 'nights', name: 'Nights', unit: nightly, people, qty: nights, amount: stay, est: night.est },
       { key: 'cleaning', kind: 'cleaning', name: 'Cleaning', amount: cleaning, est: sec.cleaning == null && cleaning > 0, platform: p },
     ];
     if (servicePct > 0 || sec.service != null) rows.push({ key: 'service', kind: 'service', name: 'Service fee', pct: servicePct, amount: service, est: sec.service == null, platform: p });
-    rows.push({ key: 'taxes', kind: 'taxes', name: 'Taxes', pct: taxPct, cityTax, amount: taxes, est: sec.tax == null, platform: p });
+    rows.push({ key: 'taxes', kind: 'taxes', name: 'Taxes', pct: taxPct, cityTax, cityEach, amount: taxes, platform: p, estimate: tax,
+      est: (sec.tax == null && taxPct > 0) || (sec.cityTaxNight == null && cityEach > 0) });
     return rows;
   }
 
@@ -203,7 +220,7 @@
       const cur = sectionCurrency(sec, trip, settings);
       let rows = [];
       if (cat.id === 'flights') rows = rows.concat(flightRows(sec, trip, cur, rate));
-      if (cat.id === 'stays') rows = rows.concat(stayRows(sec, trip));
+      if (cat.id === 'stays') rows = rows.concat(stayRows(sec, trip, settings, cur, rate));
       const items = (sec.items || []).map((it) => {
         const qty = quantity(it, trip);
         return { key: it.id, kind: 'item', item: it, name: it.name, unit: num(it.price), qty, amount: num(it.price) * qty, est: false };
@@ -264,7 +281,7 @@
     return counts;
   }
 
-  root.TripModel = { compute, quantity, waffle, nightsOf, stayNights, nightlyFor, airlineOf, airlineFee, sectionCurrency, isForeign, payFee,
+  root.TripModel = { compute, quantity, waffle, nightsOf, stayNights, nightlyFor, stayTax, airlineOf, airlineFee, sectionCurrency, isForeign, payFee,
     cashRoute, cashOf };
   if (typeof module !== 'undefined') module.exports = root.TripModel;
 })(typeof window !== 'undefined' ? window : globalThis);

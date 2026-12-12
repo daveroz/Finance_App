@@ -33,8 +33,8 @@
         id: typeof it.id === 'string' ? it.id : D.uid(), name: String(it.name == null ? '' : it.name).slice(0, 60),
         price: amount(it.price), who: oneOf(it.who, ['group', 'person'], 'person'),
         often: oneOf(it.often, ['once', 'day', 'night'], 'once'), count: int(it.count, 1, 99, 1) }));
-      for (const f of ['seatPrice', 'bagPrice', 'cabinPrice', 'cleaning', 'service', 'tax', 'nights']) if (f in s) s[f] = amountOrNull(s[f]);
-      for (const f of ['nightly', 'cityTax']) if (f in s) s[f] = amount(s[f]);
+      for (const f of ['seatPrice', 'bagPrice', 'cabinPrice', 'cleaning', 'service', 'tax', 'nights', 'cityTaxNight']) if (f in s) s[f] = amountOrNull(s[f]);
+      if ('nightly' in s) s.nightly = amount(s.nightly);
       if (c.id === 'food') s.service = amount(s.service);
       if (c.id === 'flights') {
         if (s.airline !== 'custom' && !D.AIRLINE[s.airline]) s.airline = D.AIRLINES[0].id;
@@ -51,6 +51,8 @@
         if (!Object.keys(by).length && s.nightly > 0) by[int(trip.people, 1, 60, base.people)] = s.nightly;
         s.byPeople = by;
         s.nightly = 0;
+        // the city tax was 0 until typed; now empty is the destination's estimate, and a typed one carries over
+        if ('cityTax' in s) { if (s.cityTaxNight == null && amount(s.cityTax) > 0) s.cityTaxNight = amount(s.cityTax); delete s.cityTax; }
       }
     }
     if (typeof trip.id !== 'string') trip.id = base.id;

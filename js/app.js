@@ -361,7 +361,7 @@
         detail = T('{pct}% of nights and cleaning · {note}', { pct: +row.pct.toFixed(2), note: T(row.platform.serviceNote) });
         break;
       case 'taxes':
-        detail = `${+row.pct.toFixed(2)}%${row.cityTax > 0 ? T(' + city tax {price} a person a night', { price: price(sec.cityTax, cur) }) : ''} · ${T(row.platform.taxNote)}`;
+        detail = `${+row.pct.toFixed(2)}%${row.cityTax > 0 ? T(' + city tax {price} a person a night', { price: `${sec.cityTaxNight == null ? '~' : ''}${price(row.cityEach, cur)}` }) : ''} · ${T(row.estimate.note)}`;
         break;
       case 'foodService':
         detail = T('{pct}% on food and drink', { pct: +row.pct.toFixed(2) });
@@ -810,11 +810,13 @@
           <div class="actions">${closeBtn()}</div>` };
       }
       case 'taxes': {
-        const p = D.STAYS[sec.platform];
+        const p = D.STAYS[sec.platform], e = row.estimate;
         return { title: T('Taxes'), sub: T(p.name), body: `
-          <div class="field"><span class="lbl">${T('Tax rate, on nights and cleaning')}</span>${pctWell('data-target="sec" data-field="tax" data-nullable', sec.tax, String(p.tax))}</div>
-          <div class="field"><span class="lbl">${T('City tax, a person a night')}</span>${moneyWell(cur, 'data-target="sec" data-field="cityTax"', sec.cityTax || null, '0')}</div>
-          <p class="dnote">${esc(T(p.taxNote))}, ${T('about {pct}% on average. Many European cities add a city tax of 1 to 10 euros a person a night; type it if you know it.', { pct: p.tax })}</p>
+          <div class="field"><span class="lbl">${T('Tax rate, on nights and cleaning')}</span>${pctWell('data-target="sec" data-field="tax" data-nullable', sec.tax, String(+e.pct.toFixed(2)))}</div>
+          <div class="field"><span class="lbl">${T('City tax, a person a night')}</span>${moneyWell(cur, 'data-target="sec" data-field="cityTaxNight" data-nullable', sec.cityTaxNight, e.city > 0 ? price(e.city, cur) : '0')}</div>
+          <p class="dnote">${e.dest
+            ? `${esc(T(e.note))}. ${T("The estimate follows the trip's currency, {cur}; type the rate and the city tax you see to replace it.", { cur: esc(t.currency) })}`
+            : `${esc(T(e.note))}, ${T('about {pct}% on average. Many European cities add a city tax of 1 to 10 euros a person a night; type it if you know it.', { pct: e.pct })}`}</p>
           ${result(`${+row.pct.toFixed(2)}%${row.cityTax > 0 ? T(' + city tax') : ''}`, row.amount, cur)}
           <div class="actions">${closeBtn()}</div>` };
       }
@@ -1030,7 +1032,7 @@
     const k = (rateFn || r.rate)(from, to);
     if (!(k > 0) || from === to) return;
     for (const it of sec.items) it.price = roundTo(it.price * k, to);
-    for (const f of ['seatPrice', 'bagPrice', 'cabinPrice', 'nightly', 'cleaning', 'cityTax']) if (sec[f] != null && sec[f] !== 0) sec[f] = roundTo(sec[f] * k, to);
+    for (const f of ['seatPrice', 'bagPrice', 'cabinPrice', 'nightly', 'cleaning', 'cityTaxNight']) if (sec[f] != null && sec[f] !== 0) sec[f] = roundTo(sec[f] * k, to);
     for (const n of Object.keys(sec.byPeople || {})) if (sec.byPeople[n] > 0) sec.byPeople[n] = roundTo(sec.byPeople[n] * k, to);
   }
 
