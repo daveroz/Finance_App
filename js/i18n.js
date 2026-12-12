@@ -85,6 +85,7 @@
     'Trip total': 'Total del viaje', '{a} a person · {b} a day': '{a} por persona · {b} por día',
     'Where the money goes: {list}': 'A dónde va el dinero: {list}',
     'People': 'Personas', 'Days': 'Días', 'Currency': 'Moneda',
+    'Bags {amount}: a second bag becomes a first': 'Maletas {amount}: una segunda maleta pasa a ser primera',
     'One person fewer': 'Una persona menos', 'One more person': 'Una persona más',
     'One day fewer': 'Un día menos', 'One more day': 'Un día más',
     'Trip currency: {cur}. Change': 'Moneda del viaje: {cur}. Cambiar', 'Home currency': 'Moneda local', ' · yours': ' · la tuya',

@@ -175,6 +175,11 @@ test('checked bags are for the whole trip: one a person first, a second bag only
   assert.equal(bags(4, { bagFirst: 300000, bagSecond: 450000 }).est, false);
   // a carrier whose fare includes the first bag: only the second bags cost
   close(bags(4, { airline: 'emirates' }).amount, 110 * usd * 2);
+  // one more person, with the bags as they are: the second bag becomes the new person's first, and costs less
+  const trip4 = { ...t, sections: { ...t.sections, flights: { ...t.sections.flights, bagCount: 4 } } };
+  const bagsFor = (people) => M.compute({ ...trip4, people }, settings, rate).sections.flights.rows.find((r) => r.key === 'bags');
+  assert.deepEqual([bagsFor(4).first, bagsFor(4).second], [4, 0]);
+  close(bagsFor(4).amount - bagsFor(3).amount, (80 - 120) * usd * 2);
 });
 
 test('airline estimates: seats per take-off, bags per direction, cabin bag only where charged', () => {

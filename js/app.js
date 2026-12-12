@@ -386,10 +386,18 @@
   const PER = { flights: 'person', stays: 'night', food: 'day', transit: 'day', experiences: 'person', insurance: 'person' };
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-  /** What one more day, and one more person, would add to the total, in home currency. */
+  /**
+   * What one more day, and one more person, would add to the total, in home currency. The trip's checked bags are
+   * shared out again for one more person, so a second bag can become the new person's first: bagSave is what that
+   * takes off the bags (already in `person`), shown under it.
+   */
   function oneMore(t) {
-    const more = (patch) => compute(Object.assign({}, t, patch)).totalHome - r.totalHome;
-    return { day: more({ days: t.days + 1 }), person: more({ people: t.people + 1 }) };
+    const day = compute(Object.assign({}, t, { days: t.days + 1 })), person = compute(Object.assign({}, t, { people: t.people + 1 }));
+    const bagsHome = (res) => {
+      const s = res.sections.flights, b = s && s.rows.find((x) => x.key === 'bags');
+      return b && s.subtotal > 0 ? b.amount * s.home / s.subtotal : 0;
+    };
+    return { day: day.totalHome - r.totalHome, person: person.totalHome - r.totalHome, bagSave: Math.max(0, bagsHome(r) - bagsHome(person)) };
   }
 
   /** The trip's sections, split by the currency each is paid in: home's is booked before you go, the trip's there. */
@@ -430,9 +438,11 @@
     const h = home(), disp = dispCur(t), k = r.rate(h, disp);
     const n = (v) => `data-n="${isFinite(v) ? Math.round(v) : ''}"`;
     const more = oneMore(t), plan = moneyPlan(t), { before, there } = plan, any = r.totalHome > 0;
-    const cell = (label, v, what) => `<div class="om-cell"><span class="lbl">${label}</span>
+    const cell = (label, v, what, also) => `<div class="om-cell"><span class="lbl">${label}</span>
           <span class="om-fig">+<span class="om-n" ${n(v * k)}>${money(v * k)}</span></span>
-          <span class="om-note">${T('{cur} · {what} in all', { cur: esc(disp), what })}</span></div>`;
+          <span class="om-note">${T('{cur} · {what} in all', { cur: esc(disp), what })}</span>${also ? `<span class="om-note om-also">${also}</span>` : ''}</div>`;
+    // one more person can take a second bag over as their own first: say what that saves, as it's in the figure
+    const bagSave = more.bagSave * k >= 1 ? T('Bags {amount}: a second bag becomes a first', { amount: `−${money(more.bagSave * k)}` }) : '';
     const len = Math.max(money(more.day * k).length, money(more.person * k).length) + 1; // both figures at one size
     // the split, in the currency the plan shows its total in: ≈ marks the part paid in another
     const groups = [[before, T('Before you go'), 'before'], [there, T("While you're there"), 'there']].filter(([g]) => g.ids.length);
@@ -461,7 +471,7 @@
       </div>
       ${side ? '' : tripBar()}
       <section class="card sum-card" aria-label="${T('What one more adds, and the money there')}">
-        <div class="om" style="--len:${len}">${cell(T('One more day'), more.day, plural(t.days + 1, 'day'))}${cell(T('One more person'), more.person, plural(t.people + 1, 'person'))}</div>
+        <div class="om" style="--len:${len}">${cell(T('One more day'), more.day, plural(t.days + 1, 'day'))}${cell(T('One more person'), more.person, plural(t.people + 1, 'person'), bagSave)}</div>
         <div class="sp">${split}${spend}
         </div>
       </section>
