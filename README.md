@@ -131,8 +131,9 @@ done, connecting says so and shows the two values to register.
     rate, by card and in cash, and how far your cash rate is above the market. The **card fee** is your bank's
     foreign transaction fee on top of about the market rate.
 - **Flights:** pick an airline (28 carriers) and set short- or long-haul, one way or round trip, and stops. Seats are
-  estimated per flight (every take-off), checked bags per direction, and a cabin bag only where the airline charges
-  for one. Every estimate can be replaced with the price you actually see.
+  estimated per flight (every take-off), checked bags for the whole trip per direction (one a person first, then a
+  second each), and a cabin bag only where the airline charges for one. Every estimate can be replaced with the price
+  you actually see.
 - **Stays:** Airbnb, Booking.com or Hotel, each with its own cleaning fee, guest service fee and taxes (below). Add an
   optional city tax per person per night. A listing's price a night changes with the number of guests searched for,
   so the price is typed for the trip's people, and for any other number of people you look up; the plan uses the one
@@ -189,7 +190,9 @@ cash rate = the exchange house's rate for 1 of the trip's currency, or, via doll
 - **Food & drink** adds a service charge (default 10%) on top.
 - **Flights:** fares are typed per person. Estimates are:
   - seats: per person, per flight. A round trip with one stop is 4 flights.
-  - checked bags: per person, per direction (first and second bag priced apart).
+  - checked bags: a count for the whole trip, per direction, shared out one a person first. Airlines charge their
+    dearer second-bag price only for a person's second bag, so with 3 people and 4 bags it's 3 first bags and 1
+    second (two each at most). The first and second bag prices can each be typed.
   - cabin bag: only where the airline charges for it.
 
   Fees are typical USD figures for the cheapest economy fare, converted at today's rate. They are estimates and vary

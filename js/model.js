@@ -88,6 +88,16 @@
     return haul === 'long' && airline.longHaul ? f[1] : f[0];
   }
 
+  /**
+   * The trip's checked bags shared out among its people, one each first, then a second each: how many are a
+   * person's first bag and how many a second. A count past two a person is held to two each.
+   */
+  function bagsOf(sec, people) {
+    const count = Math.max(0, Math.min(2 * Math.max(0, people), Math.round(num(sec.bagCount))));
+    const first = Math.min(count, people);
+    return { count, first, second: count - first };
+  }
+
   /** Rows of the flights section: its own items (the fares), then seats, checked bags and the cabin bag. */
   function flightRows(sec, trip, cur, rate) {
     const people = Math.max(0, trip.people || 0);
@@ -102,10 +112,15 @@
     rows.push({ key: 'seats', kind: 'seats', name: 'Seats', unit: seatEach, qty: flights * people, flights,
       amount: seatEach * flights * people, est: sec.seat !== 'none' && sec.seatPrice == null });
 
-    const bags = Math.max(0, Math.min(2, sec.bags || 0));
-    const bagEach = sec.bagPrice != null ? sec.bagPrice : (bags >= 1 ? est('bag1') : 0) + (bags >= 2 ? est('bag2') : 0);
-    rows.push({ key: 'bags', kind: 'bags', name: 'Checked bags', unit: bags ? bagEach : 0, qty: legs * people, legs, bags,
-      amount: bags ? bagEach * legs * people : 0, est: bags > 0 && sec.bagPrice == null });
+    // checked bags for the whole trip, shared out one a person first: an airline charges its dearer second-bag price
+    // only for a person's second bag, so only the bags past the number of people are second bags (two each at most)
+    const bags = bagsOf(sec, people);
+    const firstEach = sec.bagFirst != null ? sec.bagFirst : est('bag1');
+    const secondEach = sec.bagSecond != null ? sec.bagSecond : est('bag2');
+    const bagWay = bags.first * firstEach + bags.second * secondEach;
+    rows.push({ key: 'bags', kind: 'bags', name: 'Checked bags', bags: bags.count, first: bags.first, second: bags.second, firstEach, secondEach,
+      unit: bagWay, qty: legs, legs, amount: bagWay * legs,
+      est: (bags.first > 0 && sec.bagFirst == null) || (bags.second > 0 && sec.bagSecond == null) });
 
     const cabinFee = airlineFee(a, 'cabin', sec.haul);
     if (cabinFee > 0 || sec.cabinPrice != null) {
@@ -281,7 +296,7 @@
     return counts;
   }
 
-  root.TripModel = { compute, quantity, waffle, nightsOf, stayNights, nightlyFor, stayTax, airlineOf, airlineFee, sectionCurrency, isForeign, payFee,
+  root.TripModel = { compute, quantity, waffle, nightsOf, stayNights, nightlyFor, stayTax, bagsOf, airlineOf, airlineFee, sectionCurrency, isForeign, payFee,
     cashRoute, cashOf };
   if (typeof module !== 'undefined') module.exports = root.TripModel;
 })(typeof window !== 'undefined' ? window : globalThis);

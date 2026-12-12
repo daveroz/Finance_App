@@ -338,9 +338,12 @@
         break;
       }
       case 'bags': {
+        const legs = row.legs === 2 ? T('both ways') : T('one way');
+        const at = (typed, v) => `${typed ? '' : '~'}${price(v, cur)}`;
         if (!row.bags) detail = T('None checked');
-        else detail = T('{bags} each, {price} a way · {legs} × {people}', { bags: plural(row.bags, 'bag'), price: `${row.est ? '~' : ''}${price(row.unit, cur)}`,
-          legs: row.legs === 2 ? T('both ways') : T('one way'), people: plural(t.people, 'person') });
+        else if (!row.second) detail = T('{bags}, one each · {price} a bag, each way · {legs}', { bags: plural(row.bags, 'bag'), price: at(sec.bagFirst != null, row.firstEach), legs });
+        else detail = T('{bags} · {first} first at {p1}, {second} second at {p2}, each way · {legs}', { bags: plural(row.bags, 'bag'), first: row.first,
+          p1: at(sec.bagFirst != null, row.firstEach), second: row.second, p2: at(sec.bagSecond != null, row.secondEach), legs });
         dlg = 'bags';
         break;
       }
@@ -756,19 +759,29 @@
         const usd = r.rate('USD', cur);
         const b1 = M.airlineFee(a, 'bag1', sec.haul) * usd, b2 = M.airlineFee(a, 'bag2', sec.haul) * usd;
         const cabinFee = M.airlineFee(a, 'cabin', sec.haul) * usd;
-        const est = (sec.bags >= 1 ? b1 : 0) + (sec.bags >= 2 ? b2 : 0);
         const bagRow = s.rows.find((x) => x.key === 'bags'), cabinRow = s.rows.find((x) => x.key === 'cabin');
         const amount = bagRow.amount + (cabinRow ? cabinRow.amount : 0);
-        const legs = sec.roundTrip ? 2 : 1;
-        return { title: T('Bags'), sub: T('{airline} · each person', { airline: aName(a) }), body: `
-          <div class="field"><span class="lbl">${T('Checked bags')}</span>${seg([{ val: 0, label: T('None') }, { val: 1, label: T('1 bag') }, { val: 2, label: T('2 bags') }], sec.bags || 0, 'data-act="set" data-type="num" data-target="sec" data-field="bags"')}</div>
-          ${sec.bags ? `<div class="field"><span class="lbl">${sec.bags === 2 ? T('Your price for both bags, each way') : T('Your price for the bag, each way')}</span>${moneyWell(cur, 'data-target="sec" data-field="bagPrice" data-nullable', sec.bagPrice, price(est, cur))}</div>` : ''}
+        const legs = sec.roundTrip ? 2 : 1, most = 2 * t.people;
+        // how the bags fall: one each first, then a second each
+        const two = bagRow.second, one = bagRow.first - bagRow.second;
+        const split = !bagRow.bags ? T('None checked')
+          : !two ? T('{people} with one each', { people: plural(one, 'person') })
+          : !one ? T('{people} with two each', { people: plural(two, 'person') })
+          : T('{two} with two, {one} with one', { two: plural(two, 'person'), one: plural(one, 'person') });
+        return { title: T('Bags'), sub: aName(a), body: `
+          <div class="field"><span class="lbl">${T('Checked bags, for everyone')}</span><div class="well stepper"><div class="words"><div class="name">${T('Checked bags')}</div><div class="detail">${split}</div></div>
+            ${stepBtn('sec', 'bagCount', -1, 0, most, T('One bag fewer'), bagRow.bags <= 0)}
+            <span class="count" data-of="bagCount">${bagRow.bags}</span>
+            ${stepBtn('sec', 'bagCount', 1, 0, most, T('One more bag'), bagRow.bags >= most)}</div></div>
+          <p class="dnote">${T("Bags are shared out one a person first: an airline's dearer second-bag price is only for a person's second bag, so it starts past {people}. Two each at most.", { people: plural(t.people, 'bag') })}</p>
+          ${bagRow.first ? `<div class="field"><span class="lbl">${T('First bag, each way')}</span>${moneyWell(cur, 'data-target="sec" data-field="bagFirst" data-nullable', sec.bagFirst, price(b1, cur))}</div>` : ''}
+          ${bagRow.second ? `<div class="field"><span class="lbl">${T("A person's second bag, each way")}</span>${moneyWell(cur, 'data-target="sec" data-field="bagSecond" data-nullable', sec.bagSecond, price(b2, cur))}</div>` : ''}
           ${cabinFee > 0 || sec.cabinPrice != null ? `
             <div class="field"><span class="lbl">${T('On board')}</span>${seg([{ val: 'false', label: icon('backpack') + T('Personal item') }, { val: 'true', label: icon('suitcase') + T('Cabin bag') }], String(!!sec.cabin), 'data-act="set" data-type="bool" data-target="sec" data-field="cabin"')}</div>
             ${sec.cabin ? `<div class="field"><span class="lbl">${T('Your price for the cabin bag, each way')}</span>${moneyWell(cur, 'data-target="sec" data-field="cabinPrice" data-nullable', sec.cabinPrice, price(cabinFee, cur))}</div>` : ''}`
           : `<p class="dnote">${T("A cabin bag is included with {airline}'s cheapest fare.", { airline: esc(aName(a)) })}</p>`}
           ${airlineTable(a, sec, cur, true)}
-          ${result(amount > 0 ? T('Each way × {legs} × {people}', { legs: legs === 2 ? T('both ways') : T('one way'), people: plural(t.people, 'person') }) : T('No bag fees'), amount, cur)}
+          ${result(amount > 0 ? T('All the bags, each way × {legs}', { legs: legs === 2 ? T('both ways') : T('one way') }) : T('No bag fees'), amount, cur)}
           <div class="actions">${closeBtn()}</div>` };
       }
       case 'nights': {
@@ -1032,7 +1045,7 @@
     const k = (rateFn || r.rate)(from, to);
     if (!(k > 0) || from === to) return;
     for (const it of sec.items) it.price = roundTo(it.price * k, to);
-    for (const f of ['seatPrice', 'bagPrice', 'cabinPrice', 'nightly', 'cleaning', 'cityTaxNight']) if (sec[f] != null && sec[f] !== 0) sec[f] = roundTo(sec[f] * k, to);
+    for (const f of ['seatPrice', 'bagFirst', 'bagSecond', 'cabinPrice', 'nightly', 'cleaning', 'cityTaxNight']) if (sec[f] != null && sec[f] !== 0) sec[f] = roundTo(sec[f] * k, to);
     for (const n of Object.keys(sec.byPeople || {})) if (sec.byPeople[n] > 0) sec.byPeople[n] = roundTo(sec.byPeople[n] * k, to);
   }
 
@@ -1073,7 +1086,8 @@
     const f = el.dataset.field, min = +el.dataset.min, max = +el.dataset.max;
     let cur = obj[f];
     if (f === 'nights' && cur == null) cur = M.stayNights(obj, trip());
-    const next = Math.max(min, Math.min(max, (+cur || 0) + +el.dataset.d));
+    // from the value as shown, held to its range (a bag count past two a person, after people go, shows as that most)
+    const next = Math.max(min, Math.min(max, Math.max(min, Math.min(max, +cur || 0)) + +el.dataset.d));
     if (next === obj[f]) return false;
     obj[f] = next;
     changed();

@@ -191,7 +191,7 @@
       people: 3, days: 15, currency: 'EUR', rateMode: 'live', manualRate: 4069, cashVia: 'local', cashRate: null, usdRate: null, usdThere: null,
       sections: {
         flights: { currency: 'local', pay: 'card', airline: 'avianca', haul: 'long', roundTrip: true, stops: 0,
-          seat: 'standard', bags: 1, cabin: false, seatPrice: null, bagPrice: null, cabinPrice: null,
+          seat: 'standard', bagCount: 3, cabin: false, seatPrice: null, bagFirst: null, bagSecond: null, cabinPrice: null,
           items: [item(L('Tickets'), 5500000, 'person', 'once')] },
         stays: { currency: 'local', pay: 'card', platform: 'airbnb', nightly: 0, byPeople: { 3: 900000 }, nights: null,
           cleaning: null, service: null, tax: null, cityTaxNight: null, items: [] },
@@ -217,7 +217,7 @@
       people: 2, days: 7, currency: currency || (home === 'EUR' ? 'USD' : 'EUR'), rateMode: 'live', manualRate: null, cashVia: 'local', cashRate: null, usdRate: null, usdThere: null,
       sections: {
         flights: { currency: 'local', pay: 'card', airline: 'avianca', haul: 'long', roundTrip: true, stops: 0,
-          seat: 'none', bags: 1, cabin: false, seatPrice: null, bagPrice: null, cabinPrice: null,
+          seat: 'none', bagCount: 2, cabin: false, seatPrice: null, bagFirst: null, bagSecond: null, cabinPrice: null,
           items: [item(L('Tickets'), 0, 'person', 'once')] },
         stays: { currency: 'foreign', pay: 'card', platform: 'airbnb', nightly: 0, byPeople: {}, nights: null,
           cleaning: null, service: null, tax: null, cityTaxNight: null, items: [] },

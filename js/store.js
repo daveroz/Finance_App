@@ -33,14 +33,30 @@
         id: typeof it.id === 'string' ? it.id : D.uid(), name: String(it.name == null ? '' : it.name).slice(0, 60),
         price: amount(it.price), who: oneOf(it.who, ['group', 'person'], 'person'),
         often: oneOf(it.often, ['once', 'day', 'night'], 'once'), count: int(it.count, 1, 99, 1) }));
-      for (const f of ['seatPrice', 'bagPrice', 'cabinPrice', 'cleaning', 'service', 'tax', 'nights', 'cityTaxNight']) if (f in s) s[f] = amountOrNull(s[f]);
+      for (const f of ['seatPrice', 'bagFirst', 'bagSecond', 'cabinPrice', 'cleaning', 'service', 'tax', 'nights', 'cityTaxNight']) if (f in s) s[f] = amountOrNull(s[f]);
       if ('nightly' in s) s.nightly = amount(s.nightly);
       if (c.id === 'food') s.service = amount(s.service);
       if (c.id === 'flights') {
         if (s.airline !== 'custom' && !D.AIRLINE[s.airline]) s.airline = D.AIRLINES[0].id;
         s.haul = oneOf(s.haul, ['short', 'long'], 'long');
         s.seat = oneOf(s.seat, ['none', 'standard', 'extra'], 'none');
-        s.bags = int(s.bags, 0, 2, 1); s.stops = int(s.stops, 0, 2, 0);
+        s.stops = int(s.stops, 0, 2, 0);
+        // bags were 0 to 2 for each person, at one price for that person's bags; now a count for the whole trip, and a
+        // price for a first bag and for a second. The old price for two splits as the airline's two estimates do
+        if ('bags' in s) {
+          const each = int(s.bags, 0, 2, 1), people = int(trip.people, 1, 60, base.people);
+          s.bagCount = each * people;
+          const paid = amountOrNull(s.bagPrice);
+          if (paid != null && each === 1) s.bagFirst = paid;
+          if (paid != null && each === 2) {
+            const a = D.AIRLINE[s.airline], haul = s.haul === 'short' ? 0 : 1;
+            const f1 = a ? a.fees.bag1[a.longHaul ? haul : 0] : 0, f2 = a ? a.fees.bag2[a.longHaul ? haul : 0] : 0;
+            const share = f1 + f2 > 0 ? f1 / (f1 + f2) : 0.5;
+            s.bagFirst = paid * share; s.bagSecond = paid - s.bagFirst;
+          }
+          delete s.bags; delete s.bagPrice;
+        }
+        s.bagCount = int(s.bagCount, 0, 120, base.sections.flights.bagCount);
         s.roundTrip = s.roundTrip !== false; s.cabin = !!s.cabin;
       }
       if (c.id === 'stays') {

@@ -13,7 +13,7 @@ const close = (a, b, eps = 0.01) => assert.ok(Math.abs(a - b) <= eps, `${a} != $
 /** The sample, pinned to the workbook's exact inputs (its seats and bags were flat prices, one way). */
 function workbookTrip() {
   const t = D.sampleTrip();
-  Object.assign(t.sections.flights, { roundTrip: false, stops: 0, seat: 'standard', bags: 1, seatPrice: 95000, bagPrice: 350000 });
+  Object.assign(t.sections.flights, { roundTrip: false, stops: 0, seat: 'standard', bagCount: 3, seatPrice: 95000, bagFirst: 350000 });
   return t;
 }
 
@@ -154,6 +154,29 @@ test("stay taxes follow the destination, from the trip's currency", () => {
   assert.equal(typed.est, false);
 });
 
+test('checked bags are for the whole trip: one a person first, a second bag only past the number of people', () => {
+  const t = D.sampleTrip(); // Avianca long-haul, round trip, 3 people: first bag ~80 USD, second ~120 USD each way
+  const usd = 3900;
+  const bags = (n, extra) => M.compute({ ...t, sections: { ...t.sections, flights: { ...t.sections.flights, bagCount: n, ...extra } } }, settings, rate)
+    .sections.flights.rows.find((r) => r.key === 'bags');
+  assert.equal(bags(0).amount, 0);
+  // two bags for three people: two first bags, nobody's second
+  close(bags(2).amount, 2 * 80 * usd * 2);
+  assert.deepEqual([bags(2).first, bags(2).second], [2, 0]);
+  // four for three: three first bags and one person's second
+  close(bags(4).amount, (3 * 80 + 1 * 120) * usd * 2);
+  assert.deepEqual([bags(4).first, bags(4).second], [3, 1]);
+  // two each at most: seven for three is six
+  assert.equal(bags(7).bags, 6);
+  close(bags(7).amount, (3 * 80 + 3 * 120) * usd * 2);
+  // typed prices: a first bag and a second bag, each way
+  close(bags(4, { bagFirst: 300000, bagSecond: 450000 }).amount, (3 * 300000 + 450000) * 2);
+  assert.equal(bags(4, { bagFirst: 300000 }).est, true); // the second is still the estimate
+  assert.equal(bags(4, { bagFirst: 300000, bagSecond: 450000 }).est, false);
+  // a carrier whose fare includes the first bag: only the second bags cost
+  close(bags(4, { airline: 'emirates' }).amount, 110 * usd * 2);
+});
+
 test('airline estimates: seats per take-off, bags per direction, cabin bag only where charged', () => {
   const t = D.sampleTrip(); // Avianca, long-haul, round trip, direct, standard seat, one bag
   const usd = 3900;
@@ -165,7 +188,7 @@ test('airline estimates: seats per take-off, bags per direction, cabin bag only 
   // Avianca's Light fare takes a 10 kg carry-on again on international flights: no cabin row long-haul
   assert.equal(by.cabin, undefined);
   t.sections.flights.stops = 1;
-  t.sections.flights.bags = 2;
+  t.sections.flights.bagCount = 6; // two each
   t.sections.flights.cabin = true;
   const b = Object.fromEntries(M.compute(t, settings, rate).sections.flights.rows.map((r) => [r.key, r]));
   assert.equal(b.seats.flights, 4);
