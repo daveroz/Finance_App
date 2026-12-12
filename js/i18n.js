@@ -28,7 +28,8 @@
     // stay platforms (js/data.js)
     'Airbnb': 'Airbnb', 'Booking.com': 'Booking.com', 'Hotel': 'Hotel',
     'Once per stay, about 40% of a night': 'Una vez por estadía, cerca del 40% de una noche',
-    "Airbnb's guest fee": 'Tarifa de huésped de Airbnb',
+    "Airbnb's fee is in the host's price now": 'La tarifa de Airbnb ya va en el precio del anfitrión',
+    'Type a fee only if your booking shows one.': 'Escribe una tarifa solo si tu reserva la muestra.',
     'Occupancy taxes Airbnb collects': 'Impuestos de ocupación que cobra Airbnb',
     'Some apartments charge it once, about 15% of a night': 'Algunos apartamentos la cobran una vez, cerca del 15% de una noche',
     'No guest fee': 'Sin tarifa de huésped',

@@ -805,7 +805,7 @@
         const p = D.STAYS[sec.platform];
         return { title: T('Service fee'), sub: T(p.name), body: `
           <div class="field"><span class="lbl">${T('Of nights and cleaning')}</span>${pctWell('data-target="sec" data-field="service" data-nullable', sec.service, String(p.service))}</div>
-          <p class="dnote">${esc(T(p.serviceNote))}: ${T("up to {pct}% where it's charged. Some listings already include it in the price; type 0 for those.", { pct: p.service })}</p>
+          <p class="dnote">${esc(T(p.serviceNote))}${p.service ? `: ${T("up to {pct}% where it's charged. Some listings already include it in the price; type 0 for those.", { pct: p.service })}` : `. ${T('Type a fee only if your booking shows one.')}`}</p>
           ${result(T('{pct}% of {amount}', { pct: +(row ? row.pct : 0).toFixed(2), amount: `${price(s.rows.filter((x) => x.key === 'nights' || x.key === 'cleaning').reduce((a, x) => a + x.amount, 0), cur)} ${esc(cur)}` }), row ? row.amount : 0, cur)}
           <div class="actions">${closeBtn()}</div>` };
       }

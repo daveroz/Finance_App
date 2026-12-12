@@ -68,14 +68,17 @@ test('a manual rate replaces the market rate between the trip currency and home'
   close(s.transit.home, 940 * 1.02 * 5000, 0.5);
 });
 
-test('stays: nights, Airbnb cleaning once, guest fee and taxes on nights + cleaning', () => {
+test('stays: nights, Airbnb cleaning once and taxes on nights + cleaning, a guest fee only when typed', () => {
   const t = workbookTrip();
   const rows = M.compute(t, settings, rate).sections.stays.rows;
   const by = Object.fromEntries(rows.map((r) => [r.key, r]));
   assert.equal(by.nights.amount, 900000 * 14);
   assert.equal(by.cleaning.amount, 900000 * 0.4);
-  close(by.service.amount, (12600000 + 360000) * 0.142);
+  // Airbnb's fee is in the host's price now: no guest fee row, unless one is typed
+  assert.equal(by.service, undefined);
   close(by.taxes.amount, (12600000 + 360000) * 0.08);
+  const typed = M.compute({ ...t, sections: { ...t.sections, stays: { ...t.sections.stays, service: 14.2 } } }, settings, rate);
+  close(typed.sections.stays.rows.find((r) => r.key === 'service').amount, (12600000 + 360000) * 0.142);
   // a hotel: no cleaning row cost, no guest fee, its own tax rate
   t.sections.stays.platform = 'hotel';
   const h = Object.fromEntries(M.compute(t, settings, rate).sections.stays.rows.map((r) => [r.key, r]));
@@ -102,9 +105,9 @@ test('stays: the price a night follows the number of people, as a listing does',
   // one price for 2: a third person adds 10%, a fourth 20%; one person pays the same as two
   const two = { byPeople: { 2: 500000 } };
   assert.deepEqual([3, 4, 1].map((n) => Math.round(M.nightlyFor(two, n).price)), [550000, 600000, 500000]);
-  // one more person, with one price typed, now costs a guest's charge every night, with the guest fee and taxes on it
+  // one more person, with one price typed, now costs a guest's charge every night, with the taxes on it
   const extra = M.compute({ ...t, people: 4 }, settings, rate).sections.stays.subtotal - M.compute(t, settings, rate).sections.stays.subtotal;
-  close(extra, 900000 * (0.1 / 1.1) * 14 * (1 + 0.142 + 0.08));
+  close(extra, 900000 * (0.1 / 1.1) * 14 * (1 + 0.08));
   t.sections.stays.byPeople[4] = 1100000;
   const four = { ...t, people: 4 };
   assert.deepEqual([nights(four).unit, nights(four).est], [1100000, false]);
@@ -119,9 +122,9 @@ test('stays: the price a night follows the number of people, as a listing does',
   // the cleaning estimate keeps to the listing's own price, for the fewest people typed
   const cleaning = M.compute(four, settings, rate).sections.stays.rows.find((r) => r.key === 'cleaning');
   assert.equal(cleaning.amount, 900000 * 0.4);
-  // one more person adds the difference every night, with the guest fee and taxes on it
+  // one more person adds the difference every night, with the taxes on it
   const more = M.compute(four, settings, rate).sections.stays.subtotal - M.compute(t, settings, rate).sections.stays.subtotal;
-  close(more, 200000 * 14 * (1 + 0.142 + 0.08));
+  close(more, 200000 * 14 * (1 + 0.08));
   // a trip from before keeps its one price for any number of people
   const old = { ...t, sections: { ...t.sections, stays: { ...t.sections.stays, byPeople: undefined, nightly: 700000 } }, people: 5 };
   assert.deepEqual([nights(old).unit, nights(old).est], [700000, false]);
@@ -135,14 +138,18 @@ test('airline estimates: seats per take-off, bags per direction, cabin bag only 
   assert.equal(by.seats.flights, 2);
   close(by.seats.amount, 45 * usd * 2 * 3);
   close(by.bags.amount, 80 * usd * 2 * 3);
-  assert.equal(by.cabin.amount, 0); // Avianca charges for it, not chosen
+  // Avianca's Light fare takes a 10 kg carry-on again on international flights: no cabin row long-haul
+  assert.equal(by.cabin, undefined);
   t.sections.flights.stops = 1;
   t.sections.flights.bags = 2;
   t.sections.flights.cabin = true;
   const b = Object.fromEntries(M.compute(t, settings, rate).sections.flights.rows.map((r) => [r.key, r]));
   assert.equal(b.seats.flights, 4);
   close(b.bags.amount, (80 + 120) * usd * 2 * 3);
-  close(b.cabin.amount, 40 * usd * 2 * 3);
+  assert.equal(b.cabin, undefined);
+  // short-haul (Colombia's domestic Basic is a personal item only), the cabin bag is paid each way
+  const short = Object.fromEntries(M.compute({ ...t, sections: { ...t.sections, flights: { ...t.sections.flights, haul: 'short' } } }, settings, rate).sections.flights.rows.map((r) => [r.key, r]));
+  close(short.cabin.amount, 30 * usd * 2 * 3);
   // Iberia includes the cabin bag: no row
   t.sections.flights.airline = 'iberia';
   assert.equal(M.compute(t, settings, rate).sections.flights.rows.find((r) => r.key === 'cabin'), undefined);

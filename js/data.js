@@ -55,14 +55,19 @@
   /**
    * Typical add-on fees for the cheapest economy fare, in USD per person: seats per flight (each take-off),
    * bags per direction (checked through). [short-haul, long-haul]. Gathered from the airlines' published fee
-   * tables (2025-26); they move with route, fare and date, so the planner shows them as estimates (~) and lets you
-   * type the real price. Long-haul 0 on a short-haul-only carrier means it flies short-haul only.
+   * tables (2025-26) and checked again in December 2026: the US carriers' 2026 bag fee rises (first bag $45 to $50
+   * paid ahead, second $55 to $70), Avianca's Light fare taking a 10 kg carry-on again on international flights
+   * (bought from 27 January 2026; Colombian domestic Basic is still a personal item only), and the Basic fares of
+   * Lufthansa, KLM and Air France on European flights, which leave the full-size cabin bag to buy (about €15 to €35 a
+   * flight). Spirit stopped flying on 2 May 2026. Fees move with route, fare and date, so the planner shows them as
+   * estimates (~) and lets you type the real price. Long-haul 0 on a short-haul-only carrier means it flies
+   * short-haul only.
    */
   const AIRLINES = [
     // Latin America
-    ['avianca', 'Avianca', 'AV', 'full', 'Colombia', { seat: [15, 45], extra: [32, 95], bag1: [40, 80], bag2: [60, 120], cabin: [30, 40] }],
-    ['latam', 'LATAM', 'LA', 'full', 'Chile · Brazil', { seat: [12, 40], extra: [28, 85], bag1: [40, 75], bag2: [60, 110], cabin: [25, 0] }],
-    ['copa', 'Copa Airlines', 'CM', 'full', 'Panama', { seat: [20, 30], extra: [45, 65], bag1: [45, 60], bag2: [75, 100], cabin: [0, 0] }],
+    ['avianca', 'Avianca', 'AV', 'full', 'Colombia', { seat: [15, 45], extra: [32, 95], bag1: [40, 80], bag2: [60, 120], cabin: [30, 0] }],
+    ['latam', 'LATAM', 'LA', 'full', 'Chile · Brazil', { seat: [12, 40], extra: [28, 85], bag1: [50, 70], bag2: [60, 100], cabin: [25, 35] }],
+    ['copa', 'Copa Airlines', 'CM', 'full', 'Panama', { seat: [20, 30], extra: [45, 65], bag1: [40, 50], bag2: [55, 75], cabin: [0, 0] }],
     ['aeromexico', 'Aeroméxico', 'AM', 'full', 'Mexico', { seat: [15, 40], extra: [40, 90], bag1: [35, 70], bag2: [50, 100], cabin: [0, 0] }],
     ['arajet', 'Arajet', 'DM', 'low', 'Dominican Republic', { seat: [12, 20], extra: [25, 40], bag1: [35, 50], bag2: [50, 70], cabin: [30, 40] }],
     ['wingo', 'Wingo', 'P5', 'low', 'Colombia', { seat: [8, 0], extra: [15, 0], bag1: [30, 0], bag2: [45, 0], cabin: [25, 0] }],
@@ -70,25 +75,24 @@
     ['sky', 'Sky Airline', 'H2', 'low', 'Chile · Peru', { seat: [8, 12], extra: [15, 25], bag1: [25, 40], bag2: [40, 55], cabin: [20, 30] }],
     ['volaris', 'Volaris', 'Y4', 'low', 'Mexico', { seat: [10, 15], extra: [20, 30], bag1: [30, 45], bag2: [45, 60], cabin: [30, 40] }],
     // North America
-    ['american', 'American Airlines', 'AA', 'full', 'United States', { seat: [20, 50], extra: [45, 110], bag1: [35, 75], bag2: [45, 100], cabin: [0, 0] }],
-    ['united', 'United Airlines', 'UA', 'full', 'United States', { seat: [20, 50], extra: [45, 110], bag1: [35, 75], bag2: [50, 100], cabin: [0, 0] }],
-    ['delta', 'Delta Air Lines', 'DL', 'full', 'United States', { seat: [20, 50], extra: [50, 120], bag1: [35, 75], bag2: [45, 100], cabin: [0, 0] }],
-    ['jetblue', 'JetBlue', 'B6', 'full', 'United States', { seat: [15, 40], extra: [40, 100], bag1: [35, 70], bag2: [50, 105], cabin: [0, 0] }],
-    ['spirit', 'Spirit Airlines', 'NK', 'low', 'United States', { seat: [15, 20], extra: [50, 60], bag1: [45, 55], bag2: [60, 70], cabin: [50, 55] }],
-    ['aircanada', 'Air Canada', 'AC', 'full', 'Canada', { seat: [20, 45], extra: [45, 100], bag1: [35, 75], bag2: [50, 100], cabin: [0, 0] }],
+    ['american', 'American Airlines', 'AA', 'full', 'United States', { seat: [20, 50], extra: [45, 110], bag1: [50, 75], bag2: [60, 100], cabin: [0, 0] }],
+    ['united', 'United Airlines', 'UA', 'full', 'United States', { seat: [20, 50], extra: [45, 110], bag1: [45, 75], bag2: [55, 100], cabin: [0, 0] }],
+    ['delta', 'Delta Air Lines', 'DL', 'full', 'United States', { seat: [20, 50], extra: [50, 120], bag1: [45, 75], bag2: [55, 100], cabin: [0, 0] }],
+    ['jetblue', 'JetBlue', 'B6', 'full', 'United States', { seat: [15, 40], extra: [40, 100], bag1: [50, 70], bag2: [70, 105], cabin: [0, 0] }],
+    ['aircanada', 'Air Canada', 'AC', 'full', 'Canada', { seat: [20, 45], extra: [45, 100], bag1: [45, 75], bag2: [60, 100], cabin: [0, 0] }],
     // Europe
     ['iberia', 'Iberia', 'IB', 'full', 'Spain', { seat: [12, 45], extra: [30, 90], bag1: [28, 75], bag2: [45, 120], cabin: [0, 0] }],
     ['aireuropa', 'Air Europa', 'UX', 'full', 'Spain', { seat: [12, 40], extra: [25, 80], bag1: [30, 70], bag2: [50, 110], cabin: [0, 0] }],
-    ['airfrance', 'Air France', 'AF', 'full', 'France', { seat: [15, 45], extra: [35, 95], bag1: [30, 75], bag2: [50, 110], cabin: [0, 0] }],
-    ['klm', 'KLM', 'KL', 'full', 'Netherlands', { seat: [15, 45], extra: [35, 95], bag1: [30, 75], bag2: [50, 110], cabin: [0, 0] }],
-    ['lufthansa', 'Lufthansa', 'LH', 'full', 'Germany', { seat: [15, 45], extra: [35, 100], bag1: [30, 75], bag2: [50, 120], cabin: [0, 0] }],
+    ['airfrance', 'Air France', 'AF', 'full', 'France', { seat: [15, 45], extra: [35, 95], bag1: [30, 75], bag2: [50, 110], cabin: [20, 0] }],
+    ['klm', 'KLM', 'KL', 'full', 'Netherlands', { seat: [15, 45], extra: [35, 95], bag1: [30, 75], bag2: [50, 110], cabin: [20, 0] }],
+    ['lufthansa', 'Lufthansa', 'LH', 'full', 'Germany', { seat: [12, 30], extra: [35, 100], bag1: [30, 75], bag2: [50, 120], cabin: [25, 0] }],
     ['ba', 'British Airways', 'BA', 'full', 'United Kingdom', { seat: [20, 50], extra: [45, 110], bag1: [35, 75], bag2: [60, 120], cabin: [0, 0] }],
     ['tap', 'TAP Air Portugal', 'TP', 'full', 'Portugal', { seat: [10, 40], extra: [30, 80], bag1: [30, 70], bag2: [50, 110], cabin: [0, 0] }],
     ['turkish', 'Turkish Airlines', 'TK', 'full', 'Türkiye', { seat: [10, 30], extra: [30, 70], bag1: [0, 0], bag2: [40, 90], cabin: [0, 0] }],
     ['vueling', 'Vueling', 'VY', 'low', 'Spain', { seat: [8, 0], extra: [20, 0], bag1: [25, 0], bag2: [40, 0], cabin: [18, 0] }],
     ['ryanair', 'Ryanair', 'FR', 'low', 'Ireland', { seat: [10, 0], extra: [25, 0], bag1: [40, 0], bag2: [55, 0], cabin: [20, 0] }],
-    ['easyjet', 'easyJet', 'U2', 'low', 'United Kingdom', { seat: [10, 0], extra: [25, 0], bag1: [40, 0], bag2: [55, 0], cabin: [18, 0] }],
-    ['wizz', 'Wizz Air', 'W6', 'low', 'Hungary', { seat: [10, 0], extra: [25, 0], bag1: [40, 0], bag2: [55, 0], cabin: [20, 0] }],
+    ['easyjet', 'easyJet', 'U2', 'low', 'United Kingdom', { seat: [10, 0], extra: [25, 0], bag1: [35, 0], bag2: [50, 0], cabin: [18, 0] }],
+    ['wizz', 'Wizz Air', 'W6', 'low', 'Hungary', { seat: [10, 0], extra: [25, 0], bag1: [40, 0], bag2: [55, 0], cabin: [25, 0] }],
     // Middle East
     ['emirates', 'Emirates', 'EK', 'full', 'United Arab Emirates', { seat: [25, 45], extra: [60, 120], bag1: [0, 0], bag2: [60, 110], cabin: [0, 0] }],
     ['qatar', 'Qatar Airways', 'QR', 'full', 'Qatar', { seat: [20, 40], extra: [60, 120], bag1: [0, 0], bag2: [60, 110], cabin: [0, 0] }],
@@ -98,8 +102,10 @@
   /**
    * What each kind of stay adds to the nights. Cleaning is charged once per stay, as a share of one night's price;
    * the service fee and taxes are percentages of nights + cleaning. All of them can be replaced by the real figure.
-   *  - Airbnb: hosts' cleaning fees run about 40% of a night; Airbnb's guest fee is up to 14.2% (0 where the price
-   *    already includes it); occupancy taxes Airbnb collects average about 8%.
+   *  - Airbnb: hosts' cleaning fees run about 40% of a night (US listings average $161 a stay against nights of
+   *    $250 to $330; southern Europe's are lower). No guest fee: Airbnb moved its fee to the hosts (15.5%, in the
+   *    price they show) from October 2025, the last listings by October 2026. Occupancy taxes Airbnb collects
+   *    average about 8%.
    *  - Booking.com: no guest fee; apartments sometimes add cleaning (about 15% of a night across listings); VAT and
    *    city taxes not in the shown price average about 10%.
    *  - Hotel: housekeeping is included; VAT, sales and city taxes added at the desk average about 12%.
@@ -107,8 +113,8 @@
    * for, so the plan keeps a price for each number of people typed (model.nightlyFor).
    */
   const STAYS = {
-    airbnb: { name: 'Airbnb', cleaning: 0.4, service: 14.2, tax: 8,
-      cleaningNote: 'Once per stay, about 40% of a night', serviceNote: "Airbnb's guest fee", taxNote: 'Occupancy taxes Airbnb collects',
+    airbnb: { name: 'Airbnb', cleaning: 0.4, service: 0, tax: 8,
+      cleaningNote: 'Once per stay, about 40% of a night', serviceNote: "Airbnb's fee is in the host's price now", taxNote: 'Occupancy taxes Airbnb collects',
       guestNote: "Airbnb's price a night changes with the number of guests you search for" },
     booking: { name: 'Booking.com', cleaning: 0.15, service: 0, tax: 10,
       cleaningNote: 'Some apartments charge it once, about 15% of a night', serviceNote: 'No guest fee', taxNote: 'VAT and city tax not in the shown price',

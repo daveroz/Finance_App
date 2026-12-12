@@ -130,7 +130,7 @@ done, connecting says so and shows the two values to register.
   - **Card and cash side by side:** the same screen shows what 1 unit of the trip's currency costs at the market
     rate, by card and in cash, and how far your cash rate is above the market. The **card fee** is your bank's
     foreign transaction fee on top of about the market rate.
-- **Flights:** pick an airline (29 carriers) and set short- or long-haul, one way or round trip, and stops. Seats are
+- **Flights:** pick an airline (28 carriers) and set short- or long-haul, one way or round trip, and stops. Seats are
   estimated per flight (every take-off), checked bags per direction, and a cabin bag only where the airline charges
   for one. Every estimate can be replaced with the price you actually see.
 - **Stays:** Airbnb, Booking.com or Hotel, each with its own cleaning fee, guest service fee and taxes (below). Add an
@@ -193,7 +193,10 @@ cash rate = the exchange house's rate for 1 of the trip's currency, or, via doll
   - cabin bag: only where the airline charges for it.
 
   Fees are typical USD figures for the cheapest economy fare, converted at today's rate. They are estimates and vary
-  by route and date.
+  by route and date. Checked again in December 2026: the US carriers' 2026 bag fee rises, Avianca's Light fare taking
+  a carry-on again on international flights (Colombian domestic Basic is still a personal item only), the Basic
+  fares of Lufthansa, KLM and Air France on European flights charging for the cabin bag, and Spirit, which stopped
+  flying in May 2026.
 - **Stays:** the price a night for the trip's number of people × nights. A number of people with no price typed is
   estimated: between two typed prices, the line between them; past the largest of two or more, their last step again.
   Otherwise (one price typed, or fewer people than the smallest typed) it goes the way most hosts charge: the price
@@ -203,13 +206,17 @@ cash rate = the exchange house's rate for 1 of the trip's currency, or, via doll
   those that sleep 3 or more), mostly $25 a guest a night or less, around 10% of a night (BnB Facts on about 192,000
   US listings; PriceLabs' and Hospitable's guides). Then:
 
-  | Platform    | Cleaning (once)       | Guest service fee | Taxes |
-  |-------------|-----------------------|-------------------|-------|
-  | Airbnb      | about 40% of a night  | 14.2%             | 8%    |
-  | Booking.com | about 15% of a night  | none              | 10%   |
-  | Hotel       | included              | none              | 12%   |
+  | Platform    | Cleaning (once)       | Guest service fee   | Taxes |
+  |-------------|-----------------------|---------------------|-------|
+  | Airbnb      | about 40% of a night  | none (in the price) | 8%  |
+  | Booking.com | about 15% of a night  | none                | 10%   |
+  | Hotel       | included              | none                | 12%   |
 
-  Taxes apply to nights plus cleaning. Each figure can be overridden.
+  Taxes apply to nights plus cleaning. Each figure can be overridden. Airbnb has no guest fee since it moved its fee
+  to the hosts (15.5%, already in the price they show; from October 2025, the last listings by October 2026). US
+  listings' cleaning fees average $161 a stay against nights of $250 to $330, southern Europe's less: 40% of a night
+  is the middle. Taxes vary most with the destination: US lodging taxes average 15.5%, while EU prices shown to EU
+  visitors already include VAT and leave only the city tax.
 
 ## Rates
 
